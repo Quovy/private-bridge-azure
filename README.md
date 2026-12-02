@@ -55,7 +55,7 @@ built from the tagged commit, so the clone holds the same `bridgectl.py`, `infra
 `main`:
 
 ```bash
-git clone --branch v0.7.3 --depth 1 https://github.com/Quovy/private-bridge-azure.git
+git clone --branch v0.8.0 --depth 1 https://github.com/Quovy/private-bridge-azure.git
 cd private-bridge-azure
 ```
 
@@ -201,9 +201,9 @@ one, nothing below exists and you import each release by hand (`import-image`, t
 
 ## Deploy to Azure
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.7.3%2Finfra%2Fmain.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.7.3%2Finfra%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.8.0%2Finfra%2Fmain.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.8.0%2Finfra%2FcreateUiDefinition.json)
 
-It is pinned to release `v0.7.3`, never
+It is pinned to release `v0.8.0`, never
 to `main`: the Azure portal downloads `infra/main.json` and `infra/createUiDefinition.json` from
 this repository at that tag.
 It skips `install`, so check the signature yourself first ([SECURITY.md](SECURITY.md#supply-chain)),
@@ -803,5 +803,5 @@ registry, or from a registry you own when you import it there.
 
 ## What is not in this release
 
-The portal "Deploy to Azure" button, until the first release from this repository; the Template Spec
-wizard from `bridgectl.py install` takes its place.
+A live test of `connect` and `connections`: both are tested against a simulated Azure CLI only.
+`connect --dry-run` prints the existing commands it would run.
