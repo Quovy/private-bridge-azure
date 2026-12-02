@@ -76,7 +76,9 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --notes-file dist/release-notes.md \
             dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip \
-            dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip.sha256
+            dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip.sha256 \
+            dist/quovy-private-bridge.zip \
+            dist/quovy-private-bridge.zip.sha256
 
       # The portal "Deploy to Azure" button fetches these two files anonymously
       # from raw.githubusercontent.com. They return 404 while the repository is

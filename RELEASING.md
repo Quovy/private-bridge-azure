@@ -131,7 +131,11 @@ for once it is published (step 3).
       zip (refusing a non-digest image), writes the release notes from
       `.github/release-notes.md.tmpl` (bridge version, digest, the `releases.json`
       image reference, signing identity and `cosign verify` command, signature and
-      SBOM attestation tags, upgrade note) and creates the GitHub release with the zip and its `.sha256`.
+      SBOM attestation tags, upgrade note) and creates the GitHub release with the zip and its `.sha256`,
+      plus the same zip as `quovy-private-bridge.zip` with a `.sha256` that names that file, so
+      `https://github.com/Quovy/private-bridge-azure/releases/latest/download/quovy-private-bridge.zip`
+      (and `.zip.sha256`) always serves the newest release. A release is public the moment it is
+      published; admins choose when to install or upgrade.
 - [ ] Read the generated notes on the release page. They are what SECURITY.md tells
       customers to verify against.
 - [ ] Review and merge the monorepo PR the release opened. The `Monorepo PR` workflow
@@ -141,9 +145,9 @@ for once it is published (step 3).
       the main-only `quovy-bot` environment. The PR commits only that file. It is opened only when
       the release's published `quovy-private-bridge-v<version>.zip` matches its `.zip.sha256`
       (`scripts/monorepo_changes.py`), and none is opened when the file already names both.
-      The install guide's Download installer link points at that release's zip and `.sha256` on the
-      `Quovy/private-bridge-azure` release page, and no one uploads them anywhere else. So the
-      GitHub release must stay published with both assets while any deployed web app names it.
+      The install guide's Download installer link is the `releases/latest/download/` address above,
+      and no one uploads the zip anywhere else. So every release must keep both pairs of assets
+      published.
       The PR comes on every release, even one that keeps the
       digest. The guide also repeats what the release's CHECKLIST and form pin, which the job
       leaves alone: when the release changes the cosign download in `CHECKLIST.md` or the
