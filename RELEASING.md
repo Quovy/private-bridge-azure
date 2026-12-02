@@ -138,34 +138,28 @@ for once it is published (step 3).
       (`monorepo-pr.yml`), once the release run succeeds, sets `INSTALLER_VERSION` in
       `bridge-image.ts` to the tag without the `v` and `BRIDGE_IMAGE` to the `releases.json`
       image for it (`scripts/monorepo_bump.py`), as quovy-bot with `QUOVY_BOT_PRIVATE_KEY` from
-      the main-only `quovy-bot` environment. The web app serves the zip `INSTALLER_VERSION` names from
-      `apps/web/public/downloads`, so the same commit adds the release's published
-      `quovy-private-bridge-v<version>.zip` and `.zip.sha256`, refusing a zip that does not match its
-      checksum, and deletes the previous version's two files (`scripts/monorepo_changes.py`); a monorepo
-      without that directory gets it as a first add, and one holding
-      any other installer version is refused. It opens none when the file already names both and
-      the directory already holds that zip. The PR comes on every release, even one that keeps the
+      the main-only `quovy-bot` environment. The PR commits only that file. It is opened only when
+      the release's published `quovy-private-bridge-v<version>.zip` matches its `.zip.sha256`
+      (`scripts/monorepo_changes.py`), and none is opened when the file already names both.
+      The web app serves the zip from its own `/downloads/`, and no one uploads it by hand: each
+      monorepo web deploy (staging on the merge, production on its promotion) reads
+      `INSTALLER_VERSION` from the commit it deploys, downloads that release's zip and `.sha256`
+      from the `Quovy/private-bridge-azure` release page, checks one against the other and uploads both before
+      it ships the web app, never replacing an object already there. So the GitHub release must
+      stay published with both assets; a deploy of a commit naming a missing or mismatched
+      release fails before it ships; re-run that deploy once the release is fixed. The PR comes on every release, even one that keeps the
       digest. The guide also repeats what the release's CHECKLIST and form pin, which the job
       leaves alone: when the release changes the cosign download in `CHECKLIST.md` or the
       `quovyApiUrl` default in `infra/createUiDefinition.json`, add the same change to
       `COSIGN_VERSION` and `COSIGN_LINUX_AMD64_SHA256` or `INSTALLER_DEFAULT_API_URL` on that PR.
       If it fails, re-run its run (or dispatch it on main with the tag), or make the bump by hand on a
-      monorepo branch, in one commit:
+      monorepo branch:
 
       ```bash
       python3 scripts/monorepo_bump.py <version> <monorepo>/apps/web/src/features/bridges/bridge-image.ts
-      cd <monorepo>/apps/web/public/downloads
-      gh release download v<version> -R Quovy/private-bridge-azure \
-        -p 'quovy-private-bridge-v<version>.zip' -p 'quovy-private-bridge-v<version>.zip.sha256'
-      shasum -a 256 -c quovy-private-bridge-v<version>.zip.sha256
-      git rm quovy-private-bridge-v<previous>.zip quovy-private-bridge-v<previous>.zip.sha256
-      git add quovy-private-bridge-v<version>.zip quovy-private-bridge-v<version>.zip.sha256 \
-        ../../src/features/bridges/bridge-image.ts
-      git commit -m 'chore: point the Azure install guide at bridge installer v<version>'
+      git -C <monorepo> commit -m 'chore: point the Azure install guide at bridge installer v<version>' \
+        apps/web/src/features/bridges/bridge-image.ts
       ```
-
-      The directory must then hold only the `<version>` pair: the web app's test fails on any other
-      installer file.
 
 ## 4. First release from the public repository
 
