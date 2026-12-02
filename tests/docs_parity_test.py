@@ -15,6 +15,7 @@ Moving or renaming an anchor fails these tests; update the anchor here with it.
 
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -29,6 +30,9 @@ from template_test import (
     split_arguments,
 )
 from uidefinition_test import address_regex, load_form
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "docs" / "customer-guide"))
+import build
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text()
@@ -289,10 +293,28 @@ class ContractTest(unittest.TestCase):
 
 # The two files a customer's platform team reads beside the customer guide.
 CUSTOMER_DOCS = {"README.md": README, "CHECKLIST.md": (ROOT / "CHECKLIST.md").read_text()}
+SUBCOMMANDS = bridgectl.build_parser()._subparsers._group_actions[0].choices
 # Each bridgectl subcommand's option strings, from the parser bridgectl.py runs.
 SUBCOMMAND_OPTIONS = {
     name: {option for action in sub._actions for option in action.option_strings}
-    for name, sub in bridgectl.build_parser()._subparsers._group_actions[0].choices.items()
+    for name, sub in SUBCOMMANDS.items()
+}
+# The choices of a subcommand's first positional (`allow add`, `connect azure-files`), where it has them.
+SUBCOMMAND_ACTIONS = {
+    name: set(positional[0].choices)
+    for name, sub in SUBCOMMANDS.items()
+    if (positional := [action for action in sub._actions if not action.option_strings]) and positional[0].choices
+}
+
+
+# Every document that names bridgectl commands, the customer guide as its markdown twin.
+ALL_DOCS = {
+    **CUSTOMER_DOCS,
+    "SECURITY.md": SECURITY,
+    "RELEASING.md": (ROOT / "RELEASING.md").read_text(),
+    "docs/design/contract.md": CONTRACT,
+    "docs/design/one-wizard-install.md": (ROOT / "docs" / "design" / "one-wizard-install.md").read_text(),
+    "docs/customer-guide/guide.html": build.markdown_twin(build.SOURCE.read_text()),
 }
 
 
@@ -307,12 +329,25 @@ def heading_anchors(text):
     return anchors
 
 
+def code_spans(text):
+    """Each code span, and each code-block line that runs bridgectl.py."""
+    return re.findall(r"`([^`\n]+)`", text) + re.findall(r"^\s*(?:python3 |\./)bridgectl\.py .*$", text, re.MULTILINE)
+
+
+def named_commands(text):
+    """(subcommand, the word after it or None) for each `bridgectl[.py] <word>` in a code span or block line."""
+    return [
+        match.groups()
+        for span in code_spans(text)
+        for match in re.finditer(r"bridgectl(?:\.py)? ([a-z][\w-]*)(?: ([a-z][\w-]*))?", span)
+    ]
+
+
 def documented_commands(text):
     """(subcommand, options) for each code span or code-block line that runs bridgectl.py or starts with a subcommand."""
-    spans = re.findall(r"`([^`\n]+)`", text) + re.findall(r"^\s*(?:python3 |\./)bridgectl\.py .*$", text, re.MULTILINE)
     found = []
-    for span in spans:
-        match = re.search(r"bridgectl\.py ([a-z-]+)", span) or re.match(r"([a-z-]+)\b", span)
+    for span in code_spans(text):
+        match = re.search(r"bridgectl(?:\.py)? ([a-z-]+)", span) or re.match(r"([a-z-]+)\b", span)
         if match and match.group(1) in SUBCOMMAND_OPTIONS:
             found.append((match.group(1), set(re.findall(r"(?<![\w<>-])--?[a-z][a-z-]*", span[match.end():]))))
     return found
@@ -341,12 +376,28 @@ class CustomerDocsTest(unittest.TestCase):
                         self.assertIn(anchor, anchors[linked])
 
     def test_every_documented_option_is_one_bridgectl_defines(self):
-        for name, text in CUSTOMER_DOCS.items():
+        for name, text in ALL_DOCS.items():
             commands = documented_commands(text)
-            self.assertGreater(len(commands), 20, f"{name}: the command scan found too little to check")
+            self.assertGreater(len(commands), 20 if name in CUSTOMER_DOCS else 5, f"{name}: the command scan found too little to check")
             for command, flags in commands:
                 with self.subTest(doc=name, command=command):
                     self.assertEqual(flags - SUBCOMMAND_OPTIONS[command], set(), f"{name}: bridgectl.py {command} has no such option")
+
+    def test_every_command_any_doc_names_is_one_bridgectl_defines(self):
+        for name, text in ALL_DOCS.items():
+            for command, action in named_commands(text):
+                with self.subTest(doc=name, command=command, action=action):
+                    self.assertIn(command, SUBCOMMANDS, f"{name}: bridgectl.py has no command {command}")
+                    if action and command in SUBCOMMAND_ACTIONS:
+                        self.assertIn(action, SUBCOMMAND_ACTIONS[command], f"{name}: bridgectl.py {command} takes no {action}")
+
+    def test_readme_names_every_command_bridgectl_defines(self):
+        self.assertEqual(SUBCOMMANDS.keys() - {command for command, _ in named_commands(README)}, set())
+
+    def test_every_contract_command_entry_is_a_bridgectl_command(self):
+        heads = re.findall(r"^- \*\*`([a-z][\w-]*)", section(CONTRACT, "### Commands"), re.MULTILINE)
+        self.assertGreater(len(heads), 10, "the contract's command list scan found too little")
+        self.assertEqual(set(heads) - SUBCOMMANDS.keys(), set())
 
     def test_readme_names_every_env_var_the_template_sets_on_the_bridge(self):
         bridge, _ = app_containers(single("Microsoft.App/containerApps"))

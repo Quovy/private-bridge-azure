@@ -106,7 +106,9 @@ and it still needs the token as a parameter.
 > **Note (2026-11-02).** This shape shipped after all, beside B, in installer 0.4.0:
 > given a pull token, the deployment runs the deployment script `<baseName>-import-release`
 > (`infra/modules/release-import.bicep`) to import the release before creating the app. Without a
-> token, `install` or `import-image` still does the import, as above.
+> token, `install --registry` or `import-image` does the import, as above. `install` without
+> `--registry` now imports nothing: the bridge pulls its pinned digest from `quovybridge.azurecr.io`
+> without signing in, and the wizard has no pull token fields (`docs/design/contract.md`, Distribution).
 
 ## 3. Distribution while the repository is private: a Template Spec
 
@@ -130,7 +132,8 @@ deploys it with the form ([portal forms for template specs](https://learn.micros
 - `install` prints the portal link
   `https://portal.azure.com/#create/Microsoft.Template/templateSpecVersionId/<url-encoded version id>`.
   That link opens the form. The spec is also listed under **Template specs** in the portal.
-- `uninstall` deletes only resources tagged `workload=quovy-private-bridge`. The untagged spec is
+- `uninstall` deletes only resources tagged `workload=quovy-private-bridge`, the bridge's subnets
+  and its identities' role assignments. The untagged spec is
   left in place for a reinstall and goes with the resource group.
 
 ## 4. The form

@@ -24,7 +24,7 @@ import sys
 import tempfile
 
 INSTALLER_VERSION = "0.7.3"
-GUIDE_DATE = "30 November 2026"
+GUIDE_DATE = "2 December 2026"
 
 
 def newest_first(pattern):

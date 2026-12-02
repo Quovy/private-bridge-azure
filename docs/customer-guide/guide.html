@@ -781,11 +781,13 @@ done</code></pre>
 
   <div class="keep">
   <h3>2. Get the release zip and check it</h3>
-  <p>When the bridge is added in step 1, Quovy's <strong>Settings &rarr; Private bridges &rarr; Add bridge</strong> page shows the Azure install steps under the key, with where to download <code>quovy-private-bridge-v{{installer}}.zip</code> and its <code>.sha256</code>. If you cannot reach that download, ask your Quovy contact for both files. Check the hash and unpack:</p>
-<pre><code># Linux without shasum: sha256sum -c in place of shasum -a 256 -c
-shasum -a 256 -c quovy-private-bridge-v{{installer}}.zip.sha256 &amp;&amp;
-  unzip quovy-private-bridge-v{{installer}}.zip &amp;&amp; cd quovy-private-bridge-v{{installer}}</code></pre>
-  <p>If you can reach the installer's GitHub repository, a clone at tag <code>v{{installer}}</code> works the same way.</p>
+  <p>Download <code>quovy-private-bridge.zip</code> and its <code>.sha256</code> from the installer's latest GitHub release. Quovy's <strong>Settings &rarr; Private bridges &rarr; Add bridge</strong> page links the same zip (<strong>Download installer</strong>) with the Azure install steps under the key. Check the hash and unpack:</p>
+<pre><code>latest=https://github.com/Quovy/private-bridge-azure/releases/latest/download
+curl -fLO "$latest/quovy-private-bridge.zip" -fLO "$latest/quovy-private-bridge.zip.sha256"
+# Linux without shasum: sha256sum -c in place of shasum -a 256 -c
+shasum -a 256 -c quovy-private-bridge.zip.sha256 &amp;&amp;
+  unzip quovy-private-bridge.zip &amp;&amp; cd quovy-private-bridge-v*/</code></pre>
+  <p>A clone of the installer's public GitHub repository, <code>github.com/Quovy/private-bridge-azure</code>, at the release's tag works the same way.</p>
   </div>
 
   <h3>3. Create the resource group and store the wizard</h3>
@@ -881,7 +883,10 @@ python3 bridgectl.py install</code></pre>
       <tr><td><code>status</code></td><td>Parked or running, replicas and restart counts, image, key state, health probe, release import, last 20 log lines.</td></tr>
       <tr><td><code>logs --since 1h</code></td><td>Raw log lines from the running replica, or from Log Analytics when none runs.</td></tr>
       <tr><td><code>list</code></td><td>What is installed, and whether a key is stored.</td></tr>
+      <tr><td><code>connections</code></td><td>What the bridge is connected to: allowed addresses, database, file server and Key Vault logins, identity scopes, and the role grants its identity holds.</td></tr>
       <tr><td><code>allow list</code> / <code>add</code> / <code>remove</code></td><td>Show or change the allowlist. Each change restarts the bridge, which ends open remote desktop sessions. For a few minutes afterwards <code>status</code> shows only log lines from before the restart, because Log Analytics takes that long to receive the new ones; <code>logs --since 10m</code> reads the running replica directly.</td></tr>
+      <tr><td><code>connect &lt;type&gt;</code></td><td>Add one connection (<code>https</code>, <code>entra-api</code>, <code>rdp</code>, <code>azure-files</code>, <code>windows-share</code>, <code>mysql</code>, <code>key-vault-login</code>): runs the commands it needs in order, <code>allow add</code> among them, asking for what is missing. <code>--dry-run</code> prints the steps only.</td></tr>
+      <tr><td><code>identity-scope list</code> / <code>add</code> / <code>remove</code></td><td>The Entra scope the bridge requests with its identity for an allowed <code>https://host[:port]</code> (<code>--scope &lt;Application ID URI&gt;/.default</code>). Azure Storage and Microsoft Graph need none. Each change restarts the bridge.</td></tr>
       <tr><td><code>rotate</code></td><td>Store a key rotated in Quovy (hidden prompt). The bridge restarts on it.</td></tr>
       <tr><td><code>set-key</code></td><td>Store the key for a bridge deployed without one, and start it. <code>--reuse</code> re-attaches the stored key.</td></tr>
       <tr><td><code>upgrade</code></td><td>Move to a newer release's image digest, after checking its signature; run it from the new release's zip (see <a href="#day2">Upgrades</a>). <code>--version X.Y.Z</code> picks one.</td></tr>
@@ -906,9 +911,9 @@ GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
 ./bridgectl.py allow add mysql://db.internal.example.com:3306/claims</code></pre>
   <p>In Quovy, choose "held by the bridge" for the integration's credentials. <code>status</code> lists the servers it holds credentials for, never the values.</p>
   <h3>Upgrades</h3>
-  <p><code>upgrade</code> needs the release list, <code>releases.json</code>. Get the new release's zip the same way as in <a href="#install">step 2</a>, unpack it, and run <code>upgrade</code> from it:</p>
-<pre><code>./bridgectl.py upgrade --releases-file releases.json</code></pre>
-  <p>Without <code>--releases-file</code>, <code>upgrade</code> fetches the list from the installer's GitHub repository, which stops with a 404 while that repository is not public. The <code>releases.json</code> in the zip you installed from lists only releases up to that one, so it can only confirm the bridge is current (<code>The bridge already runs this digest</code>).</p>
+  <p>A release is yours to download the moment it is published; you choose when to install or upgrade. <code>upgrade</code> needs the release list, <code>releases.json</code>. From a zip of v0.8.0 or later, a bare <code>upgrade</code> reads it from the installer's public GitHub repository:</p>
+<pre><code>./bridgectl.py upgrade</code></pre>
+  <p>Zips up to v0.7.3 read the list from a repository name that answers 404. From one of those, get the new release's zip the same way as in <a href="#install">step 2</a>, unpack it, and run <code>./bridgectl.py upgrade --releases-file releases.json</code> from it. The <code>releases.json</code> in the zip you installed from lists only releases up to that one, so passed to <code>--releases-file</code> it can only confirm the bridge is current (<code>The bridge already runs this digest</code>).</p>
   <p>A bridge that pulls from Quovy's registry needs no import. With your own registry, the release import job copies each new release in hourly (or run <code>import-image</code>), then <code>upgrade</code>. With <strong>automatic upgrades</strong> on, the import job moves the bridge onto each new release itself.</p>
   <h3>Updates are yours to apply</h3>
   <p>New bridge versions are not installed automatically. The image is pinned by digest, and nothing changes until someone with write access to the bridge's resource group runs <code>./bridgectl.py upgrade</code>. It checks the release's signature, then changes the image in one update, which appears as an Azure Resource Manager operation in your Activity Log. Quovy cannot change the image, the replica count or the allowlist; its dashboard only shows "Update available".</p>
@@ -1032,7 +1037,7 @@ GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
       <tr><td>Refused: too many attempts</td><td>Wait 15 minutes, then check the stored key matches the one in Quovy.</td></tr>
       <tr><td>Replicas keep restarting</td><td>The health probe restarts a bridge that has been away from Quovy for about 6.5 minutes. Fix the connection first; <code>status</code> shows restart counts.</td></tr>
       <tr><td><code>bridge.disconnected</code> with code 1006, then <code>bridge.connected</code> about a second later</td><td>Expected a few times an hour, often on both replicas at once: the connection closed without a reason and the bridge redialled. Requests in flight follow <a href="#requests">Retries and read-only</a>. Look further only if the bridge stays disconnected.</td></tr>
-      <tr><td><code>upgrade</code> stops with a 404 from GitHub</td><td>Run it from the new release's zip with <code>--releases-file releases.json</code> (see <a href="#day2">Upgrades</a>).</td></tr>
+      <tr><td><code>upgrade</code> stops with a 404 from GitHub</td><td>A zip up to v0.7.3 reads an old repository name. Run it from the new release's zip with <code>--releases-file releases.json</code> (see <a href="#day2">Upgrades</a>).</td></tr>
       <tr><td>An address is refused</td><td><code>allow list</code> shows each entry and marks ones another entry already covers. Add it with <code>allow add</code>; the bridge restarts.</td></tr>
       <tr><td>Quovy asks you to update the bridge</td><td>A feature needs a newer bridge. Run <code>./bridgectl.py upgrade</code>.</td></tr>
       <tr><td>A remote desktop will not open</td><td>The desktop must be on the allowlist as <code>rdp://host[:port]</code>, and the subnet must reach it on that port. Look for <code>bridge.tunnel.opened</code> and <code>bridge.tunnel.closed</code> in the logs.</td></tr>
@@ -1047,10 +1052,10 @@ GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
 <section class="s" id="remove">
   <h2>Removing the bridge</h2>
   <ol>
-    <li><strong>Remove the bridge in Quovy first</strong> (Settings &rarr; Private bridges). Quovy blocks removal while integrations still depend on it.</li>
     <li>Run <code>./bridgectl.py uninstall</code> and type the resource group name to confirm. It refuses while other apps run in the bridge's environment. It deletes the role assignments the bridge's identities hold first (a grant outlives its identity), then the resources in dependency order, then the bridge and vault subnets.</li>
     <li>It then purges the Key Vault, so a reinstall can reuse the name. Purging needs <code>Microsoft.KeyVault/locations/deletedVaults/purge/action</code> on the subscription (Contributor or Owner there); without it, <code>uninstall</code> prints the command for someone who has it. With purge protection on, nobody can purge it: the vault stays recoverable for 7 days.</li>
     <li>If a delete fails, <code>uninstall</code> names what it already deleted. Re-run <code>./bridgectl.py uninstall -g &lt;resource group&gt;</code>.</li>
+    <li><strong>Then remove the bridge in Quovy</strong> (Settings &rarr; Private bridges), as <code>uninstall</code>'s last line says, so it stops showing as offline. Quovy blocks removal while integrations still depend on it.</li>
   </ol>
   <ul>
     <li><code>uninstall</code> leaves the Template Spec in place for a reinstall, and the module deployment history entries. Deleting the resource group removes both.</li>

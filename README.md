@@ -12,8 +12,8 @@ bridge key. You paste the key into a masked field of the installer wizard; the
 deployment writes it to the Key Vault, keeps it out of the deployment history, and
 starts the bridge, which is connected when the deployment finishes.
 
-> **Status: preview.** This repository becomes public so you can read every resource the
-> installer creates before you run it; until then Quovy sends you the release zip. The bridge pulls its
+> **Status: preview.** This repository is public so you can read every resource the
+> installer creates before you run it; each release's zip is attached to its GitHub release. The bridge pulls its
 > signed image straight from Quovy's container registry, `quovybridge.azurecr.io`; you need no registry
 > of your own unless your tenant may not pull from outside, in which case you import the release into
 > yours with a pull token Quovy issues ([What stays private](#what-stays-private)). One command, from
@@ -34,15 +34,15 @@ check; [SECURITY.md](SECURITY.md#the-bridge-key) says how the key is handled.
 
 ### 1. Download and verify the release
 
-Get `quovy-private-bridge-v<version>.zip` and its `.sha256` file for the version you were
-given from `https://app.quovy.com/downloads/quovy-private-bridge-v<version>.zip` (add
-`.sha256` for the hash file). That address serves only the newest release; Quovy sends an older one. Put both in an empty directory and check the hash before unpacking. For Cloud Shell,
+Get `quovy-private-bridge.zip` and its `.sha256` file from this repository's latest GitHub release,
+`https://github.com/Quovy/private-bridge-azure/releases/latest/download/quovy-private-bridge.zip` (add
+`.sha256` for the hash file); the Quovy app's install page links the same zip. Put both in an empty directory and check the hash before unpacking. For Cloud Shell,
 download both to your computer and upload them with **Manage files → Upload**:
 
 ```bash
 # Linux without shasum: sha256sum -c in place of shasum -a 256 -c
-shasum -a 256 -c quovy-private-bridge-v<version>.zip.sha256 &&
-  unzip quovy-private-bridge-v<version>.zip && cd quovy-private-bridge-v<version>
+shasum -a 256 -c quovy-private-bridge.zip.sha256 &&
+  unzip quovy-private-bridge.zip && cd quovy-private-bridge-v*/
 ```
 
 The release notes list the bridge version, the image digest, the signing identity
@@ -146,7 +146,10 @@ the wizard asks for the key once more.
 ## New releases
 
 A bridge that pulls from Quovy's registry moves to a new release with `bridgectl.py upgrade`;
-there is nothing to import. The rest of this section applies only with your own registry.
+there is nothing to import. A release is yours the moment it is published, and you choose when to
+upgrade. A bare `upgrade` reads `releases.json` from this repository; from a zip
+of v0.7.3 or older, pass `--releases-file releases.json` from the newest zip. The rest of this section
+applies only with your own registry.
 
 With your own registry and a pull token in the wizard (or `bridgectl.py redeploy --pull-token`
 later), the deployment imports the release itself and a job keeps importing new ones. Without

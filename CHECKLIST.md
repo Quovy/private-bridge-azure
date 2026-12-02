@@ -132,14 +132,14 @@ wizard.
 
 ## 3. Get the release and store the wizard
 
-- [ ] Get `quovy-private-bridge-v<version>.zip` and its `.sha256` (from
-      `https://app.quovy.com/downloads/quovy-private-bridge-v<version>.zip`, add `.sha256` for
-      the hash file; it serves only the newest release, Quovy sends an older one), verify, and unpack:
+- [ ] Get `quovy-private-bridge.zip` and its `.sha256` from the latest GitHub release
+      (`https://github.com/Quovy/private-bridge-azure/releases/latest/download/quovy-private-bridge.zip`,
+      add `.sha256` for the hash file; the Quovy app's install page links the same zip), verify, and unpack:
 
   ```bash
   # Linux without shasum: sha256sum -c in place of shasum -a 256 -c
-  shasum -a 256 -c quovy-private-bridge-v<version>.zip.sha256 &&
-    unzip quovy-private-bridge-v<version>.zip && cd quovy-private-bridge-v<version>
+  shasum -a 256 -c quovy-private-bridge.zip.sha256 &&
+    unzip quovy-private-bridge.zip && cd quovy-private-bridge-v*/
   ```
 
 - [ ] <a id="signing"></a>Nothing to install for the signature check. `install`,
@@ -283,15 +283,15 @@ resource itself (`.../subnets/<name>`) still is. `bridgectl.py redeploy` says th
   Each change restarts the bridge, like `allow`.
 - **Add a connection after install:** `./bridgectl.py connect <type>` (`https`, `entra-api`, `rdp`, `azure-files`,
   `windows-share`, `mysql`, `key-vault-login`) runs the commands that connection needs in order;
-  `--dry-run` prints them first. `./bridgectl.py connections` lists what is configured.
+  `--dry-run` prints them and changes nothing. `./bridgectl.py connections` lists what is configured.
 - **Upgrade the bridge image:** a bridge that pulls from Quovy's registry needs no import.
   With your own registry and the release import job, the digest is already in
   your registry once `status` says `imported`; without the job, import the newer release's
   digest (`./bridgectl.py import-image`, which verifies the signature with `cosign`).
   Then `./bridgectl.py upgrade` (or `--version X.Y.Z`). `upgrade` reads the
   release list from GitHub, since it looks for releases newer than your zip, and prints
-  the URL it read. Zips up to v0.7.3 read it from an earlier, private repository: run those from the newest
-  release zip Quovy sent, with `--releases-file releases.json`. Only
+  the URL it read. Zips up to v0.7.3 read it from an earlier, private repository, which fails: run `upgrade` from the newest
+  release zip, or pass an older zip `--releases-file` with the newest zip's `releases.json`. Only
   the images change (the bridge's, and the Datadog agent's when the release moves it); the liveness probe stays as it is, and `upgrade` refuses a
   release older than bridge 0.7.0 while the probe is on.
 - **Renew the pull token:** before it expires (`status` and the job's log warn from 7
@@ -465,6 +465,9 @@ key stays out of every file: the bridge is deployed parked and `set-key` starts 
       `staticEgressIp` (the NAT gateway and its public IP). The only resource outside the new
       resource group that it lists is the new subnet in your network. The `1 to ignore`,
       marked `*`, is your network, which the template reads but does not change.
+      With your network in the bridge's resource group the subnet is in that group too, and
+      every other resource already there is also listed to ignore: after `install` stored the
+      wizard, the Template Spec and its version make it `8 to create, 3 to ignore`.
       With your own registry, the `AcrPull` role assignment on it adds `1 unsupported` (what-if
       cannot evaluate a role assignment before the identity exists, and says so in a
       `Diagnostics` block; that is not a failure) and the registry one more `to ignore`.
@@ -528,8 +531,6 @@ key stays out of every file: the bridge is deployed parked and `set-key` starts 
 
 ## Removal
 
-- [ ] Remove the bridge in Quovy first (Settings → Private bridges). Quovy blocks
-      removal while integrations still depend on it.
 - [ ] Delete the role assignments **while the identities still exist**. Deleting
       an identity first leaves assignments that show "Identity not found" and can
       only be removed by id. This deletes every assignment either identity holds in the
@@ -593,3 +594,7 @@ key stays out of every file: the bridge is deployed parked and `set-key` starts 
   az keyvault list-deleted --resource-type vault --query "[].{name:name, location:properties.location}" --output table
   az keyvault purge --name <vault-name> --location <region>
   ```
+
+- [ ] Then remove the bridge in Quovy (Settings → Private bridges) so it stops showing as
+      offline, as `uninstall` says when it finishes. Quovy blocks removal while integrations
+      still depend on it.

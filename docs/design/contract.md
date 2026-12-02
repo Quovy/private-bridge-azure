@@ -394,8 +394,8 @@ given. Hidden prompts are exempt: a secret is never echoed back. `scripts/prefli
 - **`store-login`** reads a password hidden, refuses what the bridge refuses (empty, control
   characters, over 511 UTF-16 units), `PUT`s it into your vault, then makes the per-secret grant.
 - **`connect <type>`** asks for missing values with `ask_line`, checks every address against the
-  grammar before any change, then runs existing commands in order through `main` (`allow add`,
-  `grant-storage`, `grant-secret`, `store-login`, `smb-login`, `set-database-credentials`, and for
+  grammar before any change, then runs existing commands in order through `main` (`grant-storage`,
+  `grant-secret` or `store-login`, `smb-login`, `set-database-credentials`, then `allow add`, and for
   `entra-api` `identity-scope add` after `allow add`), so it has no PATCH, vault write or role assignment of its own. It skips `smb-login` when the same login is
   held; `--login-stored` turns `store-login` into `grant-secret` and drops `set-database-credentials` once
   the bridge holds that server's credentials.
@@ -450,8 +450,9 @@ given. Hidden prompts are exempt: a secret is never echoed back. `scripts/prefli
   chosen prefixes). It prints the portal link. `preflight` checks `templateSpecs/write` and `templateSpecs/versions/write`.
 - **`redeploy`** replays the last successful bridge deployment, except that `keyStored`,
   `healthPort` (0 when the env var is absent; `--health-port` overrides it), `allowedAddresses`,
-  `containerImage`, `smbCredentials`, `azureIdentityScopes`, `pullTokenStored` and the Datadog parameters
-  come from the running installation, since `set-key`, `allow`, `smb-login`, `identity-scope`, `upgrade` and
+  `containerImage`, `databaseCredentialsStored`, `smbCredentials`, `azureIdentityScopes`, `pullTokenStored`
+  (with a job, also its `importJobImage`, `pullTokenName` and `autoUpgrade`) and the Datadog parameters
+  come from the running installation, since `set-key`, `set-database-credentials`, `allow`, `smb-login`, `identity-scope`, `upgrade` and
   the import job change them after a deployment. `networkSecurityGroupId`, `routeTableId`, `serviceEndpoints` and `natGatewayId`
   (none with `staticEgressIp`) are what is on the bridge subnet now, and the three `keyVaultSubnet*`
   attachments what is on the vault subnet now (none without `keyVaultPrivateEndpoint`), since any of them may have been attached by hand. `datadogApiKeyStored` needs both the tag and a running agent that uses the stored
@@ -504,6 +505,13 @@ and deploy with `containerRegistryResourceId` set.
 Signatures use cosign's older bundle format, which stores a `sha256-<hex>.sig` tag beside the
 image. cosign 3's default stores a referrer with no such tag, and `az acr import` does not copy
 referrers, so the tag is what lets an import carry the signature along.
+
+Each release is a GitHub release of this public repository, available as soon as it is published;
+you choose when to install or upgrade. The zip is
+`https://github.com/Quovy/private-bridge-azure/releases/latest/download/quovy-private-bridge.zip`,
+with `quovy-private-bridge.zip.sha256` beside it.
+A bare `upgrade` reads `releases.json` from this repository (main's `VERSION`, then that tag);
+from a zip up to v0.7.3 it 404s, so pass `--releases-file releases.json` from the newest zip.
 
 `infra/main.parameters.json` pins every image by digest, and `scripts/package-release.sh` refuses
 to package a release otherwise. Release zips are frozen: a `bridgectl` fix reaches you only in a
