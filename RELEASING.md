@@ -141,13 +141,10 @@ for once it is published (step 3).
       the main-only `quovy-bot` environment. The PR commits only that file. It is opened only when
       the release's published `quovy-private-bridge-v<version>.zip` matches its `.zip.sha256`
       (`scripts/monorepo_changes.py`), and none is opened when the file already names both.
-      The web app serves the zip from its own `/downloads/`, and no one uploads it by hand: each
-      monorepo web deploy (staging on the merge, production on its promotion) reads
-      `INSTALLER_VERSION` from the commit it deploys, downloads that release's zip and `.sha256`
-      from the `Quovy/private-bridge-azure` release page, checks one against the other and uploads both before
-      it ships the web app, never replacing an object already there. So the GitHub release must
-      stay published with both assets; a deploy of a commit naming a missing or mismatched
-      release fails before it ships; re-run that deploy once the release is fixed. The PR comes on every release, even one that keeps the
+      The install guide's Download installer link points at that release's zip and `.sha256` on the
+      `Quovy/private-bridge-azure` release page, and no one uploads them anywhere else. So the
+      GitHub release must stay published with both assets while any deployed web app names it.
+      The PR comes on every release, even one that keeps the
       digest. The guide also repeats what the release's CHECKLIST and form pin, which the job
       leaves alone: when the release changes the cosign download in `CHECKLIST.md` or the
       `quovyApiUrl` default in `infra/createUiDefinition.json`, add the same change to

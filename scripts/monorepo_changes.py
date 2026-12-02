@@ -5,8 +5,8 @@
 
 BRIDGE_IMAGE_TS is a copy of the monorepo's file, rewritten in place (scripts/monorepo_bump.py);
 ASSETS_DIR holds the release's published zip and .sha256. The PR commits only bridge-image.ts:
-the monorepo's web deploys fetch the zip INSTALLER_VERSION names from the GitHub release and
-upload it themselves, so the release's two assets must exist and agree before the PR is opened.
+the web app links the zip INSTALLER_VERSION names on this repository's GitHub release, so the
+release's two assets must exist and agree before the PR is opened.
 Prints {"add": [{"path", "file"}], "diff": str} on stdout; add is empty when the monorepo
 already names the release. Refuses a zip that does not match its .sha256. Standard library only.
 """

@@ -1,8 +1,8 @@
 # .github/workflows/monorepo-pr.yml
 #
 # The web app's install guide names the installer release in bridge-image.ts, so every release
-# opens the monorepo PR that points it here. The monorepo's web deploys fetch that release's zip
-# and upload it before they ship the change, so the PR commits only bridge-image.ts.
+# opens the monorepo PR that points it here. The web app links that release's zip on GitHub,
+# so the PR commits only bridge-image.ts.
 # Not a job in release.yml: a tag push runs the tag's own copy of a workflow on refs/tags/<tag>,
 # which the main-only `quovy-bot` environment refuses, so any pushable tag could otherwise mint
 # quovy-bot's token.
@@ -91,8 +91,8 @@ jobs:
           # Main only: a pushed tag can start Release, so its copy of the repository is untrusted.
           ref: ${{ github.event.repository.default_branch }}
 
-      # The published assets, not a rebuild: the web deploys fetch their own copy after the merge,
-      # so a release whose zip does not match its checksum gets no PR.
+      # The published assets, not a rebuild: the web app links these, so a release whose zip does
+      # not match its checksum gets no PR.
       - name: Download the release zip and its checksum
         env:
           GH_TOKEN: ${{ github.token }}
@@ -165,7 +165,7 @@ jobs:
           # The backticks are Markdown code spans, not command substitution.
           # shellcheck disable=SC2016
           {
-            printf 'Points `BRIDGE_IMAGE` and `INSTALLER_VERSION` at installer release [%s](%s), from its `releases.json` entry. The release zip and its `.sha256` were checked against each other; each web deploy of this commit fetches them from the release and uploads them before it ships. Opened by the Monorepo PR workflow after the installer release ([run](%s/%s/actions/runs/%s)); nothing else changes.\n\n' \
+            printf 'Points `BRIDGE_IMAGE` and `INSTALLER_VERSION` at installer release [%s](%s), from its `releases.json` entry. The release zip and its `.sha256`, which the install guide links on the release page, were checked against each other. Opened by the Monorepo PR workflow after the installer release ([run](%s/%s/actions/runs/%s)); nothing else changes.\n\n' \
               "$TAG" "$release_url" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
             printf 'Check before merging: if the release moved the cosign pin in `CHECKLIST.md` or the `quovyApiUrl` form default, `COSIGN_VERSION`, `COSIGN_LINUX_AMD64_SHA256` and `INSTALLER_DEFAULT_API_URL` need the same change here by hand.\n\n'
             jq -j 'if .diff != "" then "```diff\n" + .diff + "```\n" else "" end' changes.json

@@ -1,9 +1,9 @@
 """scripts/monorepo_changes.py, run against throwaway release assets and bridge-image.ts copies.
 
-The web deploys fetch and upload the zip INSTALLER_VERSION names, so the bump PR commits only the
+The web app links the zip INSTALLER_VERSION names on the GitHub release, so the bump PR commits only the
 rewritten bridge-image.ts: never a file under the web app's downloads directory, never a deletion,
 nothing when the monorepo already names the release, and no PR at all for a release whose zip
-does not match its .sha256 (the deploys would refuse it after the merge).
+does not match its .sha256 (the install guide would link a zip that fails its own check).
 """
 
 import hashlib
@@ -63,9 +63,9 @@ class MonorepoChangesTest(unittest.TestCase):
 
     def test_release_commits_only_bridge_image_ts(self):
         changes = self.changes()
-        self.assertEqual(set(changes), {"add", "diff"}, "no delete: the deploys never remove a served zip")
+        self.assertEqual(set(changes), {"add", "diff"}, "no delete: older guides still link their release")
         self.assertEqual(changes["add"], [{"path": TARGET, "file": str(self.bridge_image)}])
-        self.assertFalse([e for e in changes["add"] if e["path"].startswith(DOWNLOADS)], "the deploys upload the zip")
+        self.assertFalse([e for e in changes["add"] if e["path"].startswith(DOWNLOADS)], "the web app links the release's zip")
         self.assertIn('+export const INSTALLER_VERSION = "1.1.0";', changes["diff"])
         self.assertEqual(self.bridge_image.read_text(), bridge_image_ts("1.1.0"))
 
