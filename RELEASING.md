@@ -131,41 +131,36 @@ for once it is published (step 3).
       zip (refusing a non-digest image), writes the release notes from
       `.github/release-notes.md.tmpl` (bridge version, digest, the `releases.json`
       image reference, signing identity and `cosign verify` command, signature and
-      SBOM attestation tags, upgrade note) and creates the GitHub release with the zip and its `.sha256`.
+      SBOM attestation tags, upgrade note) and creates the GitHub release with the zip and its `.sha256`,
+      plus the same zip as `quovy-private-bridge.zip` with a `.sha256` that names that file, so
+      `https://github.com/Quovy/private-bridge-azure/releases/latest/download/quovy-private-bridge.zip`
+      (and `.zip.sha256`) always serves the newest release. A release is public the moment it is
+      published; admins choose when to install or upgrade.
 - [ ] Read the generated notes on the release page. They are what SECURITY.md tells
       customers to verify against.
 - [ ] Review and merge the monorepo PR the release opened. The `Monorepo PR` workflow
       (`monorepo-pr.yml`), once the release run succeeds, sets `INSTALLER_VERSION` in
       `bridge-image.ts` to the tag without the `v` and `BRIDGE_IMAGE` to the `releases.json`
       image for it (`scripts/monorepo_bump.py`), as quovy-bot with `QUOVY_BOT_PRIVATE_KEY` from
-      the main-only `quovy-bot` environment. The web app serves the zip `INSTALLER_VERSION` names from
-      `apps/web/public/downloads`, so the same commit adds the release's published
-      `quovy-private-bridge-v<version>.zip` and `.zip.sha256`, refusing a zip that does not match its
-      checksum, and deletes the previous version's two files (`scripts/monorepo_changes.py`); a monorepo
-      without that directory gets it as a first add, and one holding
-      any other installer version is refused. It opens none when the file already names both and
-      the directory already holds that zip. The PR comes on every release, even one that keeps the
+      the main-only `quovy-bot` environment. The PR commits only that file. It is opened only when
+      the release's published `quovy-private-bridge-v<version>.zip` matches its `.zip.sha256`
+      (`scripts/monorepo_changes.py`), and none is opened when the file already names both.
+      The install guide's Download installer link is the `releases/latest/download/` address above,
+      and no one uploads the zip anywhere else. So every release must keep both pairs of assets
+      published.
+      The PR comes on every release, even one that keeps the
       digest. The guide also repeats what the release's CHECKLIST and form pin, which the job
       leaves alone: when the release changes the cosign download in `CHECKLIST.md` or the
       `quovyApiUrl` default in `infra/createUiDefinition.json`, add the same change to
       `COSIGN_VERSION` and `COSIGN_LINUX_AMD64_SHA256` or `INSTALLER_DEFAULT_API_URL` on that PR.
       If it fails, re-run its run (or dispatch it on main with the tag), or make the bump by hand on a
-      monorepo branch, in one commit:
+      monorepo branch:
 
       ```bash
       python3 scripts/monorepo_bump.py <version> <monorepo>/apps/web/src/features/bridges/bridge-image.ts
-      cd <monorepo>/apps/web/public/downloads
-      gh release download v<version> -R Quovy/private-bridge-azure \
-        -p 'quovy-private-bridge-v<version>.zip' -p 'quovy-private-bridge-v<version>.zip.sha256'
-      shasum -a 256 -c quovy-private-bridge-v<version>.zip.sha256
-      git rm quovy-private-bridge-v<previous>.zip quovy-private-bridge-v<previous>.zip.sha256
-      git add quovy-private-bridge-v<version>.zip quovy-private-bridge-v<version>.zip.sha256 \
-        ../../src/features/bridges/bridge-image.ts
-      git commit -m 'chore: point the Azure install guide at bridge installer v<version>'
+      git -C <monorepo> commit -m 'chore: point the Azure install guide at bridge installer v<version>' \
+        apps/web/src/features/bridges/bridge-image.ts
       ```
-
-      The directory must then hold only the `<version>` pair: the web app's test fails on any other
-      installer file.
 
 ## 4. First release from the public repository
 

@@ -83,15 +83,22 @@ commit_time="$(git -C "$project_root" log -1 --format=%cd --date=format-local:%Y
 )
 mv "$release_temp/$archive_name" "$archive_path"
 
+# The same bytes under a versionless name: releases/latest/download/<name> is the stable link.
+latest_name="quovy-private-bridge.zip"
+cp "$archive_path" "$project_root/dist/$latest_name"
 if command -v sha256sum >/dev/null 2>&1; then
-  (cd "$project_root/dist" && sha256sum "$archive_name" >"${archive_name}.sha256")
+  archive_hash="$(sha256sum "$archive_path" | awk '{print $1}')"
 else
   archive_hash="$(shasum -a 256 "$archive_path" | awk '{print $1}')"
-  printf '%s  %s\n' "$archive_hash" "$archive_name" >"${archive_path}.sha256"
 fi
+# Each .sha256 names its own file, so `shasum -a 256 -c` passes on either download.
+for name in "$archive_name" "$latest_name"; do
+  printf '%s  %s\n' "$archive_hash" "$name" >"$project_root/dist/${name}.sha256"
+done
 
 printf 'Release archive: %s\n' "$archive_path"
 printf 'SHA-256 file:    %s.sha256\n' "$archive_path"
+printf 'Latest copy:     %s (and .sha256)\n' "$project_root/dist/$latest_name"
 printf 'Pinned image:    %s\n' "$image"
 if [[ -n "$agent_image" ]]; then
   printf 'Pinned agent:    %s\n' "$agent_image"

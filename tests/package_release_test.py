@@ -131,6 +131,31 @@ class PackageReleaseTest(unittest.TestCase):
         sidecar = self.archive.with_name(self.archive.name + ".sha256").read_text()
         self.assertEqual(sidecar, f"{digest}  {self.archive.name}\n")
 
+    def test_versionless_copy_is_the_same_zip_and_each_sha256_checks_its_own_name(self):
+        # The web app links releases/latest/download/quovy-private-bridge.zip; customers run shasum -c on it.
+        latest = self.archive.with_name("quovy-private-bridge.zip")
+        self.assertEqual(latest.read_bytes(), self.archive.read_bytes())
+        for name in (self.archive.name, latest.name):
+            with self.subTest(name=name):
+                check = subprocess.run(
+                    [*(["sha256sum"] if shutil.which("sha256sum") else ["shasum", "-a", "256"]), "-c", f"{name}.sha256"],
+                    cwd=self.archive.parent, capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_release_publishes_the_versioned_and_versionless_pairs(self):
+        # Dropping either pair breaks a link: older guides name the version, the web app names latest.
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+        create = workflow[workflow.index("gh release create"):]
+        create = create[: create.index("\n\n")]
+        for asset in (
+            'dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip ',
+            'dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip.sha256',
+            "dist/quovy-private-bridge.zip ",
+            "dist/quovy-private-bridge.zip.sha256",
+        ):
+            self.assertIn(asset, create)
+
     def test_two_builds_of_one_commit_have_the_same_sha256(self):
         # Customers check the published sha256; anyone must be able to rebuild it from the tag.
         self.assertEqual(
