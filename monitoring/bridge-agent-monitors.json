@@ -1,0 +1,48 @@
+[
+  {
+    "name": "Quovy bridge: agent stopped reporting",
+    "type": "query alert",
+    "query": "avg(last_10m):avg:datadog.agent.running{deployment-model:bridge} by {workspace,bridge} < 1",
+    "message": "No heartbeat from the Datadog agent beside bridge {{bridge.name}} (workspace {{workspace.name}}) for 20 minutes: the container app is down, scaled to zero, or cut off from the internet. If Quovy also shows the bridge offline, the cause is on the customer's side.",
+    "tags": ["deployment-model:bridge", "component:bridge"],
+    "priority": 3,
+    "options": {
+      "thresholds": {"critical": 1},
+      "notify_no_data": true,
+      "no_data_timeframe": 20,
+      "evaluation_delay": 0,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "Quovy bridge: /healthz failing while the agent reports",
+    "type": "query alert",
+    "query": "avg(last_15m):avg:network.http.can_connect{deployment-model:bridge,instance:bridge_healthz} by {workspace,bridge} < 0.9",
+    "message": "Bridge {{bridge.name}} (workspace {{workspace.name}}) is running but its /healthz fails: it answers 503 after five minutes without a connection to Quovy (egress, proxy or TLS), or nothing while it crash-loops. Run bridgectl.py status and logs.",
+    "tags": ["deployment-model:bridge", "component:bridge"],
+    "priority": 3,
+    "options": {
+      "thresholds": {"critical": 0.9},
+      "notify_no_data": false,
+      "evaluation_delay": 0,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "Quovy bridge: replicas keep restarting",
+    "type": "query alert",
+    "query": "sum(last_30m):sum:datadog.agent.started{deployment-model:bridge} by {workspace,bridge}.as_count() >= 6",
+    "message": "{{value}} replica starts in 30 minutes for bridge {{bridge.name}} (workspace {{workspace.name}}). One bridgectl change starts one per replica (at most 5); more means the replicas keep restarting.",
+    "tags": ["deployment-model:bridge", "component:bridge"],
+    "priority": 3,
+    "options": {
+      "thresholds": {"critical": 6},
+      "notify_no_data": false,
+      "evaluation_delay": 0,
+      "require_full_window": false,
+      "renotify_interval": 0
+    }
+  }
+]

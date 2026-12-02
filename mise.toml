@@ -1,0 +1,11 @@
+[tools]
+# Pinned to match .github/workflows/ci.yml, so local runs use CI's Python, uv, ruff and shellcheck.
+python = "3.12"
+uv = "0.12.21"
+"pypi:ruff" = "0.16.9"
+shellcheck = "0.11.0"
+
+[env]
+# The Bicep CLI that compiled infra/main.json. az installs Bicep itself, so mise cannot;
+# scripts/validate.sh and both workflows read this line: az bicep install --version v<this>.
+BICEP_VERSION = "0.48.1"

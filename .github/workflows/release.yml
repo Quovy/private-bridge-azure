@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # Reads ci.yml's runs for the tagged commit.
+      actions: read
+    steps:
+      # A tag can point at any commit. Only one that is on main and passed CI there ships.
+      - name: Check the tag is a commit on main that passed CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" --jq .status)"
+          if [[ "$status" != "identical" && "$status" != "behind" ]]; then
+            printf '::error::%s points at %s, which is not on main (compare status: %s). Delete the tag (git push origin :refs/tags/%s) and tag the merge commit of the release PR on main.\n' \
+              "$GITHUB_REF_NAME" "$GITHUB_SHA" "$status" "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=push" \
+            --jq '.workflow_runs[] | "\(.status) \(.conclusion) \(.html_url)"')"
+          if grep -q '^completed success ' <<<"$runs"; then
+            printf 'CI passed on main for %s.\n' "$GITHUB_SHA"
+          elif [[ -n "$runs" ]] && grep -qv '^completed ' <<<"$runs"; then
+            printf '::error::CI on main for %s has not finished (%s). Wait for it, then re-run this job: gh run rerun %s\n' \
+              "$GITHUB_SHA" "$runs" "$GITHUB_RUN_ID" >&2
+            exit 1
+          else
+            printf '::error::No passing CI run on main for %s (%s). Fix main, delete the tag (git push origin :refs/tags/%s) and tag a commit that passed.\n' \
+              "$GITHUB_SHA" "${runs:-no run found}" "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The same Python as CI, for the tests package-release.sh runs and the notes step.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.21"
+          python-version: "3.12"
+          activate-environment: true
+
+      - name: Check VERSION matches the tag
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          tag="${GITHUB_REF_NAME#v}"
+          if [[ "$version" != "$tag" ]]; then
+            printf 'VERSION is %s but the tag is v%s. Bump VERSION and re-tag.\n' "$version" "$tag" >&2
+            exit 1
+          fi
+
+      # package-release.sh runs validate.sh itself and refuses to package
+      # unless containerImage is pinned by digest; that refusal is the gate.
+      - name: Package release
+        run: |
+          az bicep install --version "v$(sed -n 's/^BICEP_VERSION = "\(.*\)"$/\1/p' mise.toml)"
+          scripts/package-release.sh
+
+      # The notes carry what SECURITY.md tells customers to verify against, so
+      # they are generated from the files that pin the release, never typed.
+      - name: Write release notes
+        run: python3 scripts/release_notes.py "$GITHUB_REF_NAME"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file dist/release-notes.md \
+            dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip \
+            dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip.sha256
+
+      # The portal "Deploy to Azure" button fetches these two files anonymously
+      # from raw.githubusercontent.com. They return 404 while the repository is
+      # private (the private preview installs from the zip instead), so this is
+      # a warning for now and the acceptance check for the public switch: drop
+      # continue-on-error when the repository goes public.
+      - name: Check the raw URLs the portal button uses
+        continue-on-error: true
+        run: |
+          failed=0
+          for path in infra/main.json infra/createUiDefinition.json; do
+            url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/${path}"
+            status="$(curl -sS -o /dev/null -w '%{http_code}' "$url")"
+            printf '%s %s\n' "$status" "$url"
+            if [[ "$status" != "200" ]]; then
+              failed=1
+            fi
+          done
+          if [[ "$failed" -ne 0 ]]; then
+            printf '::warning::The portal cannot fetch the template at this tag, so the Deploy to Azure button does not work yet. Expected while the repository is private; the release zip is the install path. This must pass before the repository is made public.\n' >&2
+            exit 1
+          fi
+

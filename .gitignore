@@ -1,0 +1,9 @@
+# Maintainers' working agreements, kept outside this repository and linked into each checkout.
+/CLAUDE.md
+/AGENTS.md
+# Rehearsal parameters name Quovy test networks and staging; never commit them.
+rehearsal*.parameters.json
+*.local.json
+__pycache__/
+.venv/
+dist/

@@ -1,0 +1,182 @@
+# .github/workflows/monorepo-pr.yml
+#
+# The web app serves the installer zip that bridge-image.ts names, so every release opens the
+# monorepo PR that points it here and swaps the zip it serves. Not a job in release.yml: a tag
+# push runs the tag's own copy of a workflow on refs/tags/<tag>, which the main-only
+# `quovy-bot` environment refuses, so any pushable tag could otherwise mint quovy-bot's token.
+# workflow_run runs main's copy on main. A failure here leaves the published release alone;
+# re-run this workflow's run to retry, or dispatch it on main with the tag.
+name: Monorepo PR
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Installer release tag, e.g. v0.7.3"
+        required: true
+
+permissions: {}
+
+jobs:
+  monorepo-pr:
+    name: Open the bridge-image.ts PR
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    # A dispatch and the Release-triggered run for one tag would otherwise race to create the branch.
+    concurrency: monorepo-pr-${{ inputs.tag || github.event.workflow_run.head_branch }}
+    # Main-only, so a pushed branch or tag cannot read the quovy-bot key.
+    environment: quovy-bot
+    permissions:
+      contents: read
+    env:
+      MONOREPO: Quovy/quovy
+      TARGET: apps/web/src/features/bridges/bridge-image.ts
+      # A tag push's workflow_run carries the tag name as head_branch.
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      # The tag's Release run is the tag's own copy of release.yml, so its checks prove nothing here.
+      - name: Check the tag is a published release of a commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf '::error::%s is not an installer release tag (vX.Y.Z).\n' "$TAG" >&2
+            exit 1
+          fi
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha)"
+          if [[ -n "$RELEASE_SHA" && "$sha" != "$RELEASE_SHA" ]]; then
+            printf '::error::%s now points at %s, not the %s its Release run built.\n' "$TAG" "$sha" "$RELEASE_SHA" >&2
+            exit 1
+          fi
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${sha}...main" --jq .status)"
+          if [[ "$status" != identical && "$status" != ahead ]]; then
+            printf '::error::%s (%s) is not a commit on main (compare status %s).\n' "$TAG" "$sha" "$status" >&2
+            exit 1
+          fi
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName > /dev/null
+
+      - name: Check the monorepo credential is available
+        env:
+          HAS_KEY: ${{ secrets.QUOVY_BOT_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$HAS_KEY" != "true" ]]; then
+            printf '::error::The QUOVY_BOT_PRIVATE_KEY secret is not in the quovy-bot environment of this repository, so the %s PR was not opened. Add it there and re-run this workflow, or open the PR by hand (RELEASING.md).\n' "$MONOREPO" >&2
+            exit 1
+          fi
+
+      # quovy-bot's token, narrowed to the monorepo and to what opening a PR needs. An app
+      # token, unlike GITHUB_TOKEN, also starts the monorepo's pull_request workflows.
+      - name: Mint a token for the monorepo
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: "3567342"
+          private-key: ${{ secrets.QUOVY_BOT_PRIVATE_KEY }}
+          owner: Quovy
+          repositories: quovy
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Main only: a pushed tag can start Release, so its copy of the repository is untrusted.
+          ref: ${{ github.event.repository.default_branch }}
+
+      # The published assets, not a rebuild: these are the bytes the release notes tell customers to verify.
+      - name: Download the release zip and its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D assets \
+            -p "quovy-private-bridge-${TAG}.zip" -p "quovy-private-bridge-${TAG}.zip.sha256"
+
+      - name: Open the bridge-image.ts PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          DOWNLOADS: apps/web/public/downloads
+        run: |
+          set -o pipefail
+          version="${TAG#v}"
+          branch="bridge-installer-${TAG}"
+          release_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+
+          existing="$(gh pr list -R "$MONOREPO" --head "$branch" --state open --json url --jq '.[0].url // empty')"
+          if [[ -n "$existing" ]]; then
+            printf 'Already open: %s\n' "$existing"
+            exit 0
+          fi
+
+          base="$(gh api "repos/${MONOREPO}/commits/main" --jq '"\(.sha) \(.commit.tree.sha)"')"
+          read -r base_sha base_tree <<< "$base"
+          gh api "repos/${MONOREPO}/contents/${TARGET}?ref=${base_sha}" -H 'Accept: application/vnd.github.raw' > bridge-image.ts
+          # Only a 404 means the directory is not there yet, and then this PR is its first add.
+          gh api "repos/${MONOREPO}/contents/${DOWNLOADS}?ref=${base_sha}" > listing.json 2> listing.err || {
+            grep -q 'HTTP 404' listing.err || { cat listing.err >&2; exit 1; }
+            printf '::notice::%s has no %s on main yet; this PR adds it.\n' "$MONOREPO" "$DOWNLOADS"
+            echo '[]' > listing.json
+          }
+          python3 scripts/monorepo_changes.py "$version" bridge-image.ts assets listing.json > changes.json
+          jq -r '(.add[] | "- add `\(.path)`"), (.delete[] | "- delete `\(.)`")' changes.json | tee files.md
+          if [[ ! -s files.md ]]; then
+            printf '%s already serves installer %s.\n' "$MONOREPO" "$TAG"
+            exit 0
+          fi
+
+          # A branch an earlier attempt left (no commits, or only this job's own commit, when
+          # `gh pr create` failed) is moved to the new commit; anything else is someone's work.
+          # "Own" means authored by the app and carrying this message, so a human commit never matches.
+          message="chore: point the Azure install guide at bridge installer ${TAG}"
+          branch_exists=false
+          if gh api "repos/${MONOREPO}/git/ref/heads/${branch}" --silent 2>/dev/null; then
+            branch_exists=true
+            gh api "repos/${MONOREPO}/compare/${base_sha}...${branch}" > compare.json
+            ahead="$(jq .ahead_by compare.json)"
+            own="$(jq --arg m "$message" --arg bot "${APP_SLUG}[bot]" \
+              '[.commits[] | {login: .author.login, message: (.commit.message | rtrimstr("\n"))}] == [{login: $bot, message: $m}]' compare.json)"
+            if [[ "$ahead" != "0" && "$own" != true ]]; then
+              printf '::error::%s already has a branch %s with %s commit(s) and no open PR. Open a PR from it or delete it, then re-run this job.\n' "$MONOREPO" "$branch" "$ahead" >&2
+              exit 1
+            fi
+          fi
+
+          # One commit for the constants and the zip files, so main never names a version whose
+          # zip is missing. Blobs go in as files: a base64 zip is over the 128 KiB argument limit.
+          : > blobs.jsonl
+          while IFS=$'\t' read -r path file; do
+            base64 -w0 "$file" | jq -Rs '{content: ., encoding: "base64"}' > blob.json
+            sha="$(gh api "repos/${MONOREPO}/git/blobs" --input blob.json --jq .sha)"
+            jq -nc --arg path "$path" --arg sha "$sha" '{path: $path, mode: "100644", type: "blob", sha: $sha}' >> blobs.jsonl
+          done < <(jq -r '.add[] | [.path, .file] | @tsv' changes.json)
+          jq -n --arg base "$base_tree" --slurpfile blobs blobs.jsonl --slurpfile changes changes.json \
+            '{base_tree: $base, tree: ($blobs + [$changes[0].delete[] | {path: ., mode: "100644", type: "blob", sha: null}])}' > tree.json
+          tree="$(gh api "repos/${MONOREPO}/git/trees" --input tree.json --jq .sha)"
+          # The Git Data API commits as the App, so no git identity or clone is needed.
+          commit="$(gh api "repos/${MONOREPO}/git/commits" \
+            -f message="$message" \
+            -f tree="$tree" -f "parents[]=${base_sha}" --jq .sha)"
+          if [[ "$branch_exists" == true ]]; then
+            gh api -X PATCH "repos/${MONOREPO}/git/refs/heads/${branch}" -f sha="$commit" -F force=true --silent
+          else
+            gh api "repos/${MONOREPO}/git/refs" -f ref="refs/heads/${branch}" -f sha="$commit" --silent
+          fi
+
+          # The backticks are Markdown code spans, not command substitution.
+          # shellcheck disable=SC2016
+          {
+            printf 'Points `BRIDGE_IMAGE` and `INSTALLER_VERSION` at installer release [%s](%s), from its `releases.json` entry, and swaps the zip the web app serves from `%s` for the zip and `.sha256` published with it, checked against each other. Opened by the Monorepo PR workflow after the installer release ([run](%s/%s/actions/runs/%s)); nothing else changes.\n\n' \
+              "$TAG" "$release_url" "$DOWNLOADS" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf 'Check before merging: if the release moved the cosign pin in `CHECKLIST.md` or the `quovyApiUrl` form default, `COSIGN_VERSION`, `COSIGN_LINUX_AMD64_SHA256` and `INSTALLER_DEFAULT_API_URL` need the same change here by hand.\n\n'
+            cat files.md
+            jq -j 'if .diff != "" then "\n```diff\n" + .diff + "```\n" else "" end' changes.json
+          } > pr-body.md
+          gh pr create -R "$MONOREPO" --base main --head "$branch" \
+            --title "$message" \
+            --body-file pr-body.md

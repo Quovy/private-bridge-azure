@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "baseName": {
+      "value": "quovy-bridge"
+    },
+    "containerImage": {
+      "value": "quovybridge.azurecr.io/quovy-bridge@sha256:0bbe905d0798003e2e6861f7736659e1b7338fc6070c335557a765cb11ab6614"
+    },
+    "datadogAgentImage": {
+      "value": "quovybridge.azurecr.io/datadog-agent@sha256:b6a7cecc31e11846421eb6beb107f9c765025dc78d54dd18c625ef8d054750eb"
+    },
+    "importJobImage": {
+      "value": "quovybridge.azurecr.io/quovy-bridge-import@sha256:10a8c2dc93092370df5144c38b5503af40362c3f638d14c0b7d023a1de504697"
+    }
+  }
+}

@@ -1,0 +1,2355 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.48.1.52935",
+      "templateHash": "3198255262827647057"
+    }
+  },
+  "parameters": {
+    "baseName": {
+      "type": "string",
+      "defaultValue": "quovy-bridge",
+      "minLength": 3,
+      "maxLength": 20,
+      "metadata": {
+        "description": "Prefix for every resource name. 3-20 lowercase letters, numbers, or hyphens; starts with a letter, ends with a letter or number, no consecutive hyphens."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Azure region for the bridge. Defaults to the resource group location."
+      }
+    },
+    "networkMode": {
+      "type": "string",
+      "defaultValue": "existing",
+      "allowedValues": [
+        "existing",
+        "new"
+      ],
+      "metadata": {
+        "description": "existing: add a bridge subnet to a network you already have. new: create a small network you peer yourself."
+      }
+    },
+    "virtualNetworkResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Resource ID of your existing virtual network. Required when networkMode is existing."
+      }
+    },
+    "vnetAddressPrefix": {
+      "type": "string",
+      "defaultValue": "10.0.0.0/16",
+      "metadata": {
+        "description": "Address space for the new virtual network. Used only when networkMode is new."
+      }
+    },
+    "bridgeSubnetPrefix": {
+      "type": "string",
+      "defaultValue": "10.0.250.0/27",
+      "metadata": {
+        "description": "Unused range inside the network for the bridge subnet. Must be /27 or larger and able to reach the allowed addresses."
+      }
+    },
+    "networkSecurityGroupId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Resource ID of your network security group for the bridge subnet. A deployment that omits it detaches the subnet's group; bridgectl redeploy passes the one attached now."
+      }
+    },
+    "routeTableId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Resource ID of your route table for the bridge subnet, such as one sending egress through your firewall. A deployment that omits it detaches the subnet's route table; bridgectl redeploy passes the one attached now."
+      }
+    },
+    "serviceEndpoints": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Optional. Service endpoints on the bridge subnet, each { service, locations }. A deployment writes the list it is given; bridgectl redeploy passes the ones on the subnet now."
+      }
+    },
+    "containerImage": {
+      "type": "string",
+      "metadata": {
+        "description": "Published bridge image, pinned by digest. Override to use a copy imported into your own registry."
+      }
+    },
+    "allowUnpinnedImage": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Deploy an image reference without a @sha256 digest. For rehearsals only; a release is always pinned."
+      }
+    },
+    "containerRegistryResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Resource ID of a private Azure Container Registry holding the image. Leave empty when the image is publicly pullable."
+      }
+    },
+    "quovyApiUrl": {
+      "type": "string",
+      "defaultValue": "https://bridge.quovy.com",
+      "metadata": {
+        "description": "Address of the Quovy bridge endpoint the bridge connects to."
+      }
+    },
+    "allowedAddresses": {
+      "type": "array",
+      "minLength": 1,
+      "metadata": {
+        "description": "Addresses the bridge may reach: https://host[:port][/path] (or http://), mysql://host[:port][/database], rdp://host[:port], smb://server[:port]/share[/folder], kv://vault/secret. At least one."
+      }
+    },
+    "replicas": {
+      "type": "int",
+      "defaultValue": 2,
+      "minValue": 1,
+      "maxValue": 5,
+      "metadata": {
+        "description": "Replicas to run once the bridge has its key."
+      }
+    },
+    "bridgeKey": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "The bridge key shown in Quovy (starts with qbr_). Written to the Key Vault as quovy-bridge-key; never kept in deployment history. Leave empty on a redeploy whose key is already stored."
+      }
+    },
+    "keyStored": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "true when the bridge key is already stored in the Key Vault (an update). With neither this nor bridgeKey the bridge is parked until bridgectl set-key."
+      }
+    },
+    "databaseCredentialsStored": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "true when bridgectl set-database-credentials has stored database sign-in credentials in the Key Vault (an update); false on a first install."
+      }
+    },
+    "azureIdentityScopes": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. JSON object mapping an origin to the Entra scope the bridge requests for it (BRIDGE_AZURE_IDENTITY_SCOPES)."
+      }
+    },
+    "smbCredentials": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. BRIDGE_SMB_CREDENTIALS: file server logins as JSON whose passwords are Key Vault secrets ({\"smb://server\":{\"user\":\"…\",\"passwordSecret\":\"kv://vault/secret\"}}). Written by bridgectl smb-login; bridge 0.10.0+."
+      }
+    },
+    "httpsProxy": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Outbound proxy for the bridge (HTTPS_PROXY)."
+      }
+    },
+    "noProxy": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Comma-separated hosts the bridge reaches directly, bypassing the proxy (NO_PROXY)."
+      }
+    },
+    "staticEgressIp": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Add a NAT gateway and public IP so the bridge always leaves from one address you can firewall. Without it the bridge still has outbound access, from Azure addresses that change."
+      }
+    },
+    "natGatewayId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Resource ID of your NAT gateway for the bridge subnet. Leave it empty with staticEgressIp, which attaches the template's own; setting both fails the deployment. A deployment that omits it detaches the subnet's gateway; bridgectl redeploy passes the one attached now."
+      }
+    },
+    "logRetentionDays": {
+      "type": "int",
+      "defaultValue": 90,
+      "metadata": {
+        "description": "How long Log Analytics keeps the bridge logs."
+      }
+    },
+    "keyVaultPrivateEndpoint": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Reach the Key Vault only through a private endpoint: closes its public endpoint, adds a vault subnet, a private endpoint and a privatelink.vaultcore.azure.net zone linked to the network."
+      }
+    },
+    "keyVaultSubnetPrefix": {
+      "type": "string",
+      "defaultValue": "10.0.250.32/28",
+      "metadata": {
+        "description": "Unused range inside the network for the vault private endpoint. /28 or larger. Used only when keyVaultPrivateEndpoint is true."
+      }
+    },
+    "keyVaultSubnetNetworkSecurityGroupId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Resource ID of your network security group for the vault subnet. Used only when keyVaultPrivateEndpoint is true. A deployment that omits it detaches the subnet's group; bridgectl redeploy passes the one attached now."
+      }
+    },
+    "keyVaultSubnetRouteTableId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Resource ID of your route table for the vault subnet. Used only when keyVaultPrivateEndpoint is true. A deployment that omits it detaches the subnet's route table; bridgectl redeploy passes the one attached now."
+      }
+    },
+    "keyVaultSubnetServiceEndpoints": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Optional. Service endpoints on the vault subnet, each { service, locations }. Used only when keyVaultPrivateEndpoint is true. A deployment writes the list it is given; bridgectl redeploy passes the ones on the subnet now."
+      }
+    },
+    "enablePurgeProtection": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Protect the Key Vault from being purged during its soft-delete window. Cannot be turned off later; a reinstall with the same baseName then waits out the 7-day window."
+      }
+    },
+    "customCaCertificate": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. PEM certificate chain of a private certificate authority (a TLS-inspecting firewall, for example). Mounted at /etc/quovy/ca.pem and trusted through NODE_EXTRA_CA_CERTS."
+      }
+    },
+    "healthPort": {
+      "type": "int",
+      "defaultValue": 8080,
+      "minValue": 0,
+      "maxValue": 65535,
+      "metadata": {
+        "description": "Port the bridge serves GET /healthz on (BRIDGE_HEALTH_PORT) for its liveness probe. Needs bridge 0.7.0 or later; 0 turns the endpoint and the probe off for an older image."
+      }
+    },
+    "datadogApiKeyStored": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "true when bridgectl set-datadog-key has stored a Datadog API key in the Key Vault: runs the metrics-only Datadog agent beside the bridge."
+      }
+    },
+    "datadogAgent": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Run the metrics-only Datadog agent beside the bridge, reporting with the key Quovy sends the bridge when it connects. It sends nothing until Quovy sends one. A key stored with bridgectl set-datadog-key takes precedence."
+      }
+    },
+    "datadogSite": {
+      "type": "string",
+      "defaultValue": "datadoghq.com",
+      "allowedValues": [
+        "datadoghq.com",
+        "us3.datadoghq.com",
+        "us5.datadoghq.com",
+        "datadoghq.eu",
+        "ap1.datadoghq.com",
+        "ap2.datadoghq.com",
+        "ddog-gov.com"
+      ],
+      "metadata": {
+        "description": "Datadog site the agent reports to, such as datadoghq.com or datadoghq.eu."
+      }
+    },
+    "datadogAgentImage": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Datadog agent image, pinned by digest, in the same registry as the bridge image. Used only when datadogApiKeyStored is true."
+      }
+    },
+    "datadogTags": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Extra Datadog host tags, space-separated. bridgectl set-datadog-key sets the bridge and workspace ids."
+      }
+    },
+    "pullTokenName": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Name of the pull token Quovy issued for quovybridge.azurecr.io, sent with its 1Password share link. Needed with pullToken."
+      }
+    },
+    "pullToken": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Password of the pull token, from the 1Password share link Quovy sent. With it the deployment imports the release into your registry and adds a job that imports new releases. Written to the Key Vault as quovy-bridge-pull-token; never kept in deployment history. Leave empty on a redeploy whose token is already stored."
+      }
+    },
+    "pullTokenExpiry": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Expiry date of the pull token (YYYY-MM-DD, UTC), as Quovy sent it. Set on the Key Vault secret so the import job warns 7 days before. Needed with pullToken."
+      }
+    },
+    "pullTokenStored": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "true when the pull token is already in the Key Vault (an update): keeps the import job without writing the token again."
+      }
+    },
+    "importJobImage": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Release import job image, pinned by digest, in the same registry as the bridge image. Used only with a pull token."
+      }
+    },
+    "autoUpgrade": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Let the import job move the bridge onto each release it imports. Off: it only imports, and bridgectl.py upgrade moves the bridge."
+      }
+    },
+    "releaseRepository": {
+      "type": "string",
+      "defaultValue": "quovy-bridge",
+      "metadata": {
+        "description": "Repository in the Quovy registry the import job follows. Rehearsals only."
+      }
+    },
+    "releaseTag": {
+      "type": "string",
+      "defaultValue": "stable",
+      "metadata": {
+        "description": "Tag in releaseRepository that names the current release. Rehearsals only."
+      }
+    },
+    "resourceTags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Optional. Tags to keep on each resource, as an object keyed by resource name ({\"quovy-bridge-logs\": {\"team\": \"ops\"}}). Each resource's own tags win on a key clash, so this never overrides workload (or the container app's replicas/keyStored/databaseCredentialsStored/datadogApiKeyStored). bridgectl redeploy passes the tags already on each resource through it, so a redeploy never drops a tag a customer added."
+      }
+    }
+  },
+  "variables": {
+    "useExistingNetwork": "[equals(parameters('networkMode'), 'existing')]",
+    "usePrivateRegistry": "[not(empty(parameters('containerRegistryResourceId')))]",
+    "registryIdSegments": "[split(parameters('containerRegistryResourceId'), '/')]",
+    "registrySubscriptionId": "[if(variables('usePrivateRegistry'), variables('registryIdSegments')[2], subscription().subscriptionId)]",
+    "registryResourceGroup": "[if(variables('usePrivateRegistry'), variables('registryIdSegments')[4], resourceGroup().name)]",
+    "registryName": "[if(variables('usePrivateRegistry'), last(variables('registryIdSegments')), 'unused')]",
+    "registryLoginServer": "[if(variables('usePrivateRegistry'), split(parameters('containerImage'), '/')[0], '')]",
+    "tags": {
+      "workload": "quovy-private-bridge"
+    },
+    "baseNameStartsWithLetter": "[contains('abcdefghijklmnopqrstuvwxyz', first(parameters('baseName')))]",
+    "baseNameIsValid": "[and(and(and(variables('baseNameStartsWithLetter'), equals(toLower(parameters('baseName')), parameters('baseName'))), not(contains(parameters('baseName'), '--'))), not(equals(last(parameters('baseName')), '-')))]",
+    "validBaseName": "[if(variables('baseNameIsValid'), parameters('baseName'), fail('baseName must be 3-20 lowercase letters, numbers or hyphens, start with a letter, end with a letter or number and contain no consecutive hyphens'))]",
+    "imageIsPinned": "[contains(parameters('containerImage'), '@sha256:')]",
+    "imageInRegistry": "[or(not(variables('usePrivateRegistry')), equals(toLower(variables('registryLoginServer')), format('{0}{1}', toLower(variables('registryName')), environment().suffixes.acrLoginServer)))]",
+    "pinnedImage": "[if(not(or(variables('imageIsPinned'), parameters('allowUnpinnedImage'))), fail('containerImage must be pinned by digest (…/quovy-bridge@sha256:<64 hex>). Set allowUnpinnedImage=true only for a rehearsal'), if(not(variables('imageInRegistry')), fail('containerImage must be in the registry containerRegistryResourceId names (<registry>.azurecr.io/quovy-bridge@sha256:<64 hex>)'), parameters('containerImage')))]",
+    "agentImageIsPinned": "[contains(parameters('datadogAgentImage'), '@sha256:')]",
+    "agentImageInBridgeRegistry": "[or(not(variables('usePrivateRegistry')), startsWith(parameters('datadogAgentImage'), format('{0}/', variables('registryLoginServer'))))]",
+    "datadogKeyFromQuovy": "[and(and(parameters('datadogAgent'), not(parameters('datadogApiKeyStored'))), variables('keyAvailable'))]",
+    "runDatadogAgent": "[or(parameters('datadogApiKeyStored'), variables('datadogKeyFromQuovy'))]",
+    "pinnedAgentImage": "[if(not(variables('runDatadogAgent')), '', if(empty(parameters('datadogAgentImage')), fail('The Datadog agent needs datadogAgentImage (…/datadog-agent@sha256:<64 hex>), or set datadogAgent=false'), if(not(or(variables('agentImageIsPinned'), parameters('allowUnpinnedImage'))), fail('datadogAgentImage must be pinned by digest. Set allowUnpinnedImage=true only for a rehearsal'), if(not(variables('agentImageInBridgeRegistry')), fail('datadogAgentImage must be in the same registry as containerImage'), if(equals(parameters('healthPort'), 0), fail('The Datadog agent checks the bridge /healthz, so healthPort must not be 0 (or set datadogAgent=false)'), parameters('datadogAgentImage'))))))]",
+    "nsgIdSegments": "[split(toLower(parameters('networkSecurityGroupId')), '/')]",
+    "nsgIdIsValid": "[or(empty(parameters('networkSecurityGroupId')), if(not(equals(length(variables('nsgIdSegments')), 9)), false(), and(and(and(and(and(and(empty(variables('nsgIdSegments')[0]), equals(variables('nsgIdSegments')[1], 'subscriptions')), equals(variables('nsgIdSegments')[3], 'resourcegroups')), equals(variables('nsgIdSegments')[5], 'providers')), equals(variables('nsgIdSegments')[6], 'microsoft.network')), equals(variables('nsgIdSegments')[7], 'networksecuritygroups')), not(empty(variables('nsgIdSegments')[8])))))]",
+    "validNetworkSecurityGroupId": "[if(variables('nsgIdIsValid'), parameters('networkSecurityGroupId'), fail('networkSecurityGroupId must be a network security group resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/networkSecurityGroups/<name>), or empty'))]",
+    "routeTableIdSegments": "[split(toLower(parameters('routeTableId')), '/')]",
+    "routeTableIdIsValid": "[or(empty(parameters('routeTableId')), if(not(equals(length(variables('routeTableIdSegments')), 9)), false(), and(and(and(and(and(and(empty(variables('routeTableIdSegments')[0]), equals(variables('routeTableIdSegments')[1], 'subscriptions')), equals(variables('routeTableIdSegments')[3], 'resourcegroups')), equals(variables('routeTableIdSegments')[5], 'providers')), equals(variables('routeTableIdSegments')[6], 'microsoft.network')), equals(variables('routeTableIdSegments')[7], 'routetables')), not(empty(variables('routeTableIdSegments')[8])))))]",
+    "validRouteTableId": "[if(variables('routeTableIdIsValid'), parameters('routeTableId'), fail('routeTableId must be a route table resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/routeTables/<name>), or empty'))]",
+    "vaultNsgIdSegments": "[split(toLower(parameters('keyVaultSubnetNetworkSecurityGroupId')), '/')]",
+    "vaultNsgIdIsValid": "[or(empty(parameters('keyVaultSubnetNetworkSecurityGroupId')), if(not(equals(length(variables('vaultNsgIdSegments')), 9)), false(), and(and(and(and(and(and(empty(variables('vaultNsgIdSegments')[0]), equals(variables('vaultNsgIdSegments')[1], 'subscriptions')), equals(variables('vaultNsgIdSegments')[3], 'resourcegroups')), equals(variables('vaultNsgIdSegments')[5], 'providers')), equals(variables('vaultNsgIdSegments')[6], 'microsoft.network')), equals(variables('vaultNsgIdSegments')[7], 'networksecuritygroups')), not(empty(variables('vaultNsgIdSegments')[8])))))]",
+    "validKeyVaultSubnetNetworkSecurityGroupId": "[if(variables('vaultNsgIdIsValid'), parameters('keyVaultSubnetNetworkSecurityGroupId'), fail('keyVaultSubnetNetworkSecurityGroupId must be a network security group resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/networkSecurityGroups/<name>), or empty'))]",
+    "vaultRouteTableIdSegments": "[split(toLower(parameters('keyVaultSubnetRouteTableId')), '/')]",
+    "vaultRouteTableIdIsValid": "[or(empty(parameters('keyVaultSubnetRouteTableId')), if(not(equals(length(variables('vaultRouteTableIdSegments')), 9)), false(), and(and(and(and(and(and(empty(variables('vaultRouteTableIdSegments')[0]), equals(variables('vaultRouteTableIdSegments')[1], 'subscriptions')), equals(variables('vaultRouteTableIdSegments')[3], 'resourcegroups')), equals(variables('vaultRouteTableIdSegments')[5], 'providers')), equals(variables('vaultRouteTableIdSegments')[6], 'microsoft.network')), equals(variables('vaultRouteTableIdSegments')[7], 'routetables')), not(empty(variables('vaultRouteTableIdSegments')[8])))))]",
+    "validKeyVaultSubnetRouteTableId": "[if(variables('vaultRouteTableIdIsValid'), parameters('keyVaultSubnetRouteTableId'), fail('keyVaultSubnetRouteTableId must be a route table resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/routeTables/<name>), or empty'))]",
+    "natGatewayIdSegments": "[split(toLower(parameters('natGatewayId')), '/')]",
+    "natGatewayIdIsValid": "[or(empty(parameters('natGatewayId')), if(not(equals(length(variables('natGatewayIdSegments')), 9)), false(), and(and(and(and(and(and(empty(variables('natGatewayIdSegments')[0]), equals(variables('natGatewayIdSegments')[1], 'subscriptions')), equals(variables('natGatewayIdSegments')[3], 'resourcegroups')), equals(variables('natGatewayIdSegments')[5], 'providers')), equals(variables('natGatewayIdSegments')[6], 'microsoft.network')), equals(variables('natGatewayIdSegments')[7], 'natgateways')), not(empty(variables('natGatewayIdSegments')[8])))))]",
+    "validNatGatewayId": "[if(and(parameters('staticEgressIp'), not(empty(parameters('natGatewayId')))), fail('Set staticEgressIp or natGatewayId, not both: staticEgressIp attaches the template''s own NAT gateway'), if(variables('natGatewayIdIsValid'), parameters('natGatewayId'), fail('natGatewayId must be a NAT gateway resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/natGateways/<name>), or empty')))]",
+    "suffix": "[uniqueString(subscription().subscriptionId, resourceGroup().id, parameters('baseName'))]",
+    "keyVaultName": "[take(format('{0}-{1}', variables('validBaseName'), variables('suffix')), 24)]",
+    "logWorkspaceName": "[format('{0}-logs', parameters('baseName'))]",
+    "identityName": "[format('{0}-identity', parameters('baseName'))]",
+    "environmentName": "[format('{0}-environment', parameters('baseName'))]",
+    "vnetName": "[format('{0}-vnet', parameters('baseName'))]",
+    "subnetName": "[format('{0}-subnet', parameters('baseName'))]",
+    "keyVaultSubnetName": "[format('{0}-vault-subnet', parameters('baseName'))]",
+    "keyVaultPrivateEndpointName": "[format('{0}-vault-pe', parameters('baseName'))]",
+    "useCustomCa": "[not(empty(parameters('customCaCertificate')))]",
+    "natGatewayName": "[format('{0}-nat', parameters('baseName'))]",
+    "egressIpName": "[format('{0}-egress-ip', parameters('baseName'))]",
+    "bridgeKeySecretName": "quovy-bridge-key",
+    "keyGiven": "[not(empty(parameters('bridgeKey')))]",
+    "keyAvailable": "[or(parameters('keyStored'), variables('keyGiven'))]",
+    "databaseCredentialsSecretName": "quovy-bridge-database-credentials",
+    "datadogApiKeySecretName": "quovy-bridge-datadog-api-key",
+    "sourceRegistry": "quovybridge.azurecr.io",
+    "pullTokenSecretName": "quovy-bridge-pull-token",
+    "importStateSecretName": "quovy-bridge-import-state",
+    "importIdentityName": "[format('{0}-import-identity', parameters('baseName'))]",
+    "importJobName": "[format('{0}-import', parameters('baseName'))]",
+    "pullTokenGiven": "[not(empty(parameters('pullToken')))]",
+    "importJobEnabled": "[or(variables('pullTokenGiven'), parameters('pullTokenStored'))]",
+    "pullTokenExpiryIsDate": "[and(and(equals(length(parameters('pullTokenExpiry')), 10), equals(substring(parameters('pullTokenExpiry'), 4, 1), '-')), equals(substring(parameters('pullTokenExpiry'), 7, 1), '-'))]",
+    "importChecked": "[if(not(variables('importJobEnabled')), true(), if(not(variables('usePrivateRegistry')), fail('A pull token imports the release into your registry, so containerRegistryResourceId is required'), if(empty(parameters('pullTokenName')), fail('pullTokenName is required with a pull token: the token name Quovy sent with it'), if(and(variables('pullTokenGiven'), not(variables('pullTokenExpiryIsDate'))), fail('pullTokenExpiry must be the token expiry date Quovy sent, as YYYY-MM-DD'), if(not(contains(parameters('containerImage'), '@sha256:')), fail('The release import copies containerImage by digest, so it must be pinned (…/quovy-bridge@sha256:<64 hex>)'), if(not(contains(parameters('importJobImage'), '@sha256:')), fail('importJobImage must be pinned by digest (…/quovy-bridge-import@sha256:<64 hex>)'), if(not(startsWith(parameters('importJobImage'), format('{0}/', variables('registryLoginServer')))), fail('importJobImage must be in the same registry as containerImage'), true())))))))]",
+    "pinnedImportJobImage": "[if(variables('importChecked'), parameters('importJobImage'), '')]",
+    "importLines": "[if(not(variables('importJobEnabled')), createArray(), if(not(variables('importChecked')), createArray(), concat(createArray(format('{0} {1} signed', split(split(split(parameters('containerImage'), '@')[0], '/')[1], ':')[0], split(parameters('containerImage'), '@')[1]), format('{0} {1} signed', split(split(split(parameters('importJobImage'), '@')[0], '/')[1], ':')[0], split(parameters('importJobImage'), '@')[1])), if(variables('runDatadogAgent'), createArray(format('{0} {1} unsigned', split(split(split(parameters('datadogAgentImage'), '@')[0], '/')[1], ':')[0], split(parameters('datadogAgentImage'), '@')[1])), createArray()))))]",
+    "keyVaultSecretsUserRoleDefinitionId": "4633458b-17de-408a-b874-0445c86b69e6",
+    "acrPullRoleDefinitionId": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+    "bridgeSubnetId": "[if(variables('useExistingNetwork'), format('{0}/subnets/{1}', parameters('virtualNetworkResourceId'), variables('subnetName')), resourceId('Microsoft.Network/virtualNetworks/subnets', variables('vnetName'), variables('subnetName')))]",
+    "virtualNetworkId": "[if(variables('useExistingNetwork'), parameters('virtualNetworkResourceId'), resourceId('Microsoft.Network/virtualNetworks', variables('vnetName')))]",
+    "keyVaultSubnetId": "[if(variables('useExistingNetwork'), format('{0}/subnets/{1}', parameters('virtualNetworkResourceId'), variables('keyVaultSubnetName')), resourceId('Microsoft.Network/virtualNetworks/subnets', variables('vnetName'), variables('keyVaultSubnetName')))]",
+    "scopesEnv": "[if(empty(parameters('azureIdentityScopes')), createArray(), createArray(createObject('name', 'BRIDGE_AZURE_IDENTITY_SCOPES', 'value', parameters('azureIdentityScopes'))))]",
+    "proxyEnv": "[if(empty(parameters('httpsProxy')), createArray(), createArray(createObject('name', 'HTTPS_PROXY', 'value', parameters('httpsProxy'))))]",
+    "smbCredentialsEnv": "[if(empty(parameters('smbCredentials')), createArray(), createArray(createObject('name', 'BRIDGE_SMB_CREDENTIALS', 'value', parameters('smbCredentials'))))]",
+    "noProxyEnv": "[if(empty(parameters('noProxy')), createArray(), createArray(createObject('name', 'NO_PROXY', 'value', parameters('noProxy'))))]",
+    "customCaFile": "[if(variables('useCustomCa'), '/etc/quovy/ca.pem', '')]",
+    "customCaEnv": "[if(variables('useCustomCa'), createArray(createObject('name', 'NODE_EXTRA_CA_CERTS', 'value', variables('customCaFile'))), createArray())]",
+    "customCaSecrets": "[if(variables('useCustomCa'), createArray(createObject('name', 'custom-ca', 'value', parameters('customCaCertificate'))), createArray())]",
+    "customCaVolumes": "[if(variables('useCustomCa'), createArray(createObject('name', 'custom-ca', 'storageType', 'Secret', 'secrets', createArray(createObject('secretRef', 'custom-ca', 'path', 'ca.pem')))), createArray())]",
+    "customCaVolumeMounts": "[if(variables('useCustomCa'), createArray(createObject('volumeName', 'custom-ca', 'mountPath', '/etc/quovy')), createArray())]",
+    "healthEnv": "[if(equals(parameters('healthPort'), 0), createArray(), createArray(createObject('name', 'BRIDGE_HEALTH_PORT', 'value', string(parameters('healthPort')))))]",
+    "databaseCredentialsEnv": "[if(parameters('databaseCredentialsStored'), createArray(createObject('name', 'BRIDGE_DATABASE_CREDENTIALS', 'secretRef', 'database-credentials')), createArray())]",
+    "parkedCommand": [
+      "/bin/sh",
+      "-c",
+      "echo \"Parked: no bridge key yet. Run bridgectl.py set-key to store it and start the bridge.\"; exec sleep infinity"
+    ],
+    "livenessProbe": {
+      "type": "Liveness",
+      "httpGet": {
+        "path": "/healthz",
+        "port": "[parameters('healthPort')]"
+      },
+      "initialDelaySeconds": 10,
+      "periodSeconds": 30,
+      "timeoutSeconds": 5,
+      "failureThreshold": 3
+    },
+    "livenessProbes": "[if(and(variables('keyAvailable'), not(equals(parameters('healthPort'), 0))), createArray(variables('livenessProbe')), createArray())]",
+    "parkedScaleRules": [
+      {
+        "name": "parked",
+        "custom": {
+          "type": "cron",
+          "metadata": {
+            "timezone": "Etc/UTC",
+            "start": "0 0 1 1 *",
+            "end": "1 0 1 1 *",
+            "desiredReplicas": "1"
+          }
+        }
+      }
+    ],
+    "datadogHttpCheck": "[format('init_config: {{}}\ninstances:\n  - name: bridge-healthz\n    url: http://localhost:{0}/healthz\n    timeout: 5\n', parameters('healthPort'))]",
+    "datadogKeysMount": "/run/quovy-datadog",
+    "datadogKeysPath": "[format('{0}/keys', variables('datadogKeysMount'))]",
+    "datadogAgentContainerKeyVault": {
+      "name": "datadog-agent",
+      "image": "[variables('pinnedAgentImage')]",
+      "env": [
+        {
+          "name": "DD_API_KEY",
+          "secretRef": "datadog-api-key"
+        },
+        {
+          "name": "DD_SITE",
+          "value": "[parameters('datadogSite')]"
+        },
+        {
+          "name": "DD_HOSTNAME",
+          "value": "[variables('keyVaultName')]"
+        },
+        {
+          "name": "DD_TAGS",
+          "value": "[trim(format('env:prod deployment-model:bridge component:bridge {0}', parameters('datadogTags')))]"
+        },
+        {
+          "name": "DD_CONFD_PATH",
+          "value": "/etc/datadog-agent/quovy.d"
+        },
+        {
+          "name": "DD_LOGS_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_APM_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_AGENT_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_CONFIG_PROCESS_COLLECTION_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_CONFIG_CONTAINER_COLLECTION_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_CONFIG_PROCESS_DISCOVERY_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_REMOTE_CONFIGURATION_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_ENABLE_GOHAI",
+          "value": "false"
+        },
+        {
+          "name": "DD_INVENTORIES_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_DISCOVERY_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_ORCHESTRATOR_EXPLORER_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_AGENT_TELEMETRY_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_AUTOCONFIG_FROM_ENVIRONMENT",
+          "value": "false"
+        },
+        {
+          "name": "DD_CLOUD_PROVIDER_METADATA",
+          "value": "[[]"
+        }
+      ],
+      "resources": {
+        "cpu": "[json('0.25')]",
+        "memory": "0.5Gi"
+      },
+      "volumeMounts": [
+        {
+          "volumeName": "datadog-checks",
+          "mountPath": "/etc/datadog-agent/quovy.d"
+        }
+      ]
+    },
+    "datadogAgentContainerFromQuovy": {
+      "name": "datadog-agent",
+      "image": "[variables('pinnedAgentImage')]",
+      "command": [
+        "/bin/sh",
+        "-c",
+        "[format('rm -rf /etc/services.d/sysprobe; until [ -s {0}/api_key ]; do sleep 5; done; exec /bin/entrypoint.sh', variables('datadogKeysPath'))]"
+      ],
+      "env": [
+        {
+          "name": "DD_API_KEY",
+          "value": "ENC[api_key]"
+        },
+        {
+          "name": "DD_SITE",
+          "value": "ENC[site]"
+        },
+        {
+          "name": "DD_HOSTNAME",
+          "value": "[variables('keyVaultName')]"
+        },
+        {
+          "name": "DD_TAGS",
+          "value": "[trim(format('env:prod deployment-model:bridge component:bridge ENC[workspace_tag] ENC[bridge_tag] {0}', parameters('datadogTags')))]"
+        },
+        {
+          "name": "DD_SECRET_BACKEND_TYPE",
+          "value": "file.text"
+        },
+        {
+          "name": "DD_SECRET_BACKEND_CONFIG",
+          "value": "[format('{{\"secrets_path\":\"{0}\"}}', variables('datadogKeysPath'))]"
+        },
+        {
+          "name": "DD_SECRET_REFRESH_INTERVAL",
+          "value": "60"
+        },
+        {
+          "name": "DD_CONFD_PATH",
+          "value": "/etc/datadog-agent/quovy.d"
+        },
+        {
+          "name": "DD_LOGS_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_APM_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_AGENT_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_CONFIG_PROCESS_COLLECTION_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_CONFIG_CONTAINER_COLLECTION_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_PROCESS_CONFIG_PROCESS_DISCOVERY_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_REMOTE_CONFIGURATION_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_ENABLE_GOHAI",
+          "value": "false"
+        },
+        {
+          "name": "DD_INVENTORIES_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_DISCOVERY_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_ORCHESTRATOR_EXPLORER_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_AGENT_TELEMETRY_ENABLED",
+          "value": "false"
+        },
+        {
+          "name": "DD_AUTOCONFIG_FROM_ENVIRONMENT",
+          "value": "false"
+        },
+        {
+          "name": "DD_CLOUD_PROVIDER_METADATA",
+          "value": "[[]"
+        }
+      ],
+      "resources": {
+        "cpu": "[json('0.25')]",
+        "memory": "0.5Gi"
+      },
+      "volumeMounts": [
+        {
+          "volumeName": "datadog-checks",
+          "mountPath": "/etc/datadog-agent/quovy.d"
+        },
+        {
+          "volumeName": "datadog-keys",
+          "mountPath": "[variables('datadogKeysMount')]"
+        }
+      ]
+    },
+    "datadogAgentContainer": "[if(variables('datadogKeyFromQuovy'), variables('datadogAgentContainerFromQuovy'), variables('datadogAgentContainerKeyVault'))]",
+    "datadogKeysVolumeMounts": "[if(variables('datadogKeyFromQuovy'), createArray(createObject('volumeName', 'datadog-keys', 'mountPath', variables('datadogKeysMount'))), createArray())]",
+    "datadogAgentContainers": "[if(variables('runDatadogAgent'), createArray(variables('datadogAgentContainer')), createArray())]",
+    "datadogKeysEnv": "[if(variables('datadogKeyFromQuovy'), createArray(createObject('name', 'BRIDGE_DATADOG_DIR', 'value', variables('datadogKeysPath'))), createArray())]",
+    "datadogKeysVolumes": "[if(variables('datadogKeyFromQuovy'), createArray(createObject('name', 'datadog-keys', 'storageType', 'EmptyDir')), createArray())]",
+    "datadogVolumes": "[if(variables('runDatadogAgent'), createArray(createObject('name', 'datadog-checks', 'storageType', 'Secret', 'secrets', createArray(createObject('secretRef', 'datadog-checks', 'path', 'http_check.yaml')))), createArray())]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "apiVersion": "2023-09-01",
+      "name": "[variables('logWorkspaceName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "retentionInDays": "[parameters('logRetentionDays')]",
+        "sku": {
+          "name": "PerGB2018"
+        }
+      },
+      "tags": "[union(coalesce(tryGet(parameters('resourceTags'), variables('logWorkspaceName')), createObject()), variables('tags'))]"
+    },
+    {
+      "type": "Microsoft.KeyVault/vaults",
+      "apiVersion": "2023-07-01",
+      "name": "[variables('keyVaultName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "tenantId": "[tenant().tenantId]",
+        "sku": {
+          "family": "A",
+          "name": "standard"
+        },
+        "enableRbacAuthorization": true,
+        "enableSoftDelete": true,
+        "softDeleteRetentionInDays": 7,
+        "enablePurgeProtection": "[if(parameters('enablePurgeProtection'), true(), null())]",
+        "publicNetworkAccess": "[if(parameters('keyVaultPrivateEndpoint'), 'Disabled', 'Enabled')]",
+        "networkAcls": {
+          "bypass": "AzureServices",
+          "defaultAction": "[if(parameters('keyVaultPrivateEndpoint'), 'Deny', 'Allow')]"
+        }
+      },
+      "tags": "[union(coalesce(tryGet(parameters('resourceTags'), variables('keyVaultName')), createObject()), variables('tags'))]"
+    },
+    {
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[variables('identityName')]",
+      "location": "[parameters('location')]",
+      "tags": "[union(coalesce(tryGet(parameters('resourceTags'), variables('identityName')), createObject()), variables('tags'))]"
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), variables('keyVaultSecretsUserRoleDefinitionId'))]",
+      "properties": {
+        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleDefinitionId'))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "condition": "[variables('keyGiven')]",
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2023-07-01",
+      "name": "[format('{0}/{1}', variables('keyVaultName'), variables('bridgeKeySecretName'))]",
+      "properties": {
+        "value": "[if(startsWith(parameters('bridgeKey'), 'qbr_'), parameters('bridgeKey'), fail('bridgeKey must be the key Quovy showed, starting with qbr_'))]",
+        "contentType": "Quovy private bridge key"
+      },
+      "tags": "[union(coalesce(tryGet(parameters('resourceTags'), variables('bridgeKeySecretName')), createObject()), variables('tags'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.App/managedEnvironments",
+      "apiVersion": "2024-03-01",
+      "name": "[variables('environmentName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "appLogsConfiguration": {
+          "destination": "azure-monitor"
+        },
+        "vnetConfiguration": {
+          "infrastructureSubnetId": "[variables('bridgeSubnetId')]",
+          "internal": true
+        },
+        "workloadProfiles": [
+          {
+            "name": "Consumption",
+            "workloadProfileType": "Consumption"
+          }
+        ],
+        "zoneRedundant": false
+      },
+      "tags": "[union(coalesce(tryGet(parameters('resourceTags'), variables('environmentName')), createObject()), variables('tags'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', format('{0}-network', parameters('baseName')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]",
+      "name": "quovy-bridge-logs",
+      "properties": {
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName'))]",
+        "logs": [
+          {
+            "category": "ContainerAppConsoleLogs",
+            "enabled": true
+          },
+          {
+            "category": "ContainerAppSystemLogs",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName'))]",
+        "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.App/containerApps",
+      "apiVersion": "2024-03-01",
+      "name": "[parameters('baseName')]",
+      "location": "[parameters('location')]",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))]": {}
+        }
+      },
+      "properties": {
+        "environmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]",
+        "workloadProfileName": "Consumption",
+        "configuration": {
+          "activeRevisionsMode": "Single",
+          "registries": "[if(variables('usePrivateRegistry'), createArray(createObject('server', variables('registryLoginServer'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))), createArray())]",
+          "secrets": "[concat(if(variables('keyAvailable'), createArray(createObject('name', 'bridge-key', 'keyVaultUrl', format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), '2023-07-01').vaultUri, variables('bridgeKeySecretName')), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))), createArray()), variables('customCaSecrets'), if(parameters('databaseCredentialsStored'), createArray(createObject('name', 'database-credentials', 'keyVaultUrl', format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), '2023-07-01').vaultUri, variables('databaseCredentialsSecretName')), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))), createArray()), concat(if(parameters('datadogApiKeyStored'), createArray(createObject('name', 'datadog-api-key', 'keyVaultUrl', format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), '2023-07-01').vaultUri, variables('datadogApiKeySecretName')), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))), createArray()), if(variables('runDatadogAgent'), createArray(createObject('name', 'datadog-checks', 'value', variables('datadogHttpCheck'))), createArray())))]"
+        },
+        "template": {
+          "containers": "[concat(createArray(createObject('name', 'quovy-bridge', 'image', variables('pinnedImage'), 'command', if(variables('keyAvailable'), null(), variables('parkedCommand')), 'env', concat(createArray(createObject('name', 'QUOVY_API_URL', 'value', parameters('quovyApiUrl')), createObject('name', 'BRIDGE_ALLOWED_ORIGINS', 'value', join(parameters('allowedAddresses'), ',')), createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').clientId), createObject('name', 'BRIDGE_AZURE_RESOURCE_ID', 'value', resourceId('Microsoft.App/containerApps', parameters('baseName')))), if(variables('keyAvailable'), concat(createArray(createObject('name', 'QUOVY_BRIDGE_KEY', 'secretRef', 'bridge-key')), if(variables('keyGiven'), createArray(createObject('name', 'BRIDGE_KEY_VERSION', 'value', last(split(reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), variables('bridgeKeySecretName')), '2023-07-01').secretUriWithVersion, '/')))), createArray())), createArray()), variables('scopesEnv'), variables('proxyEnv'), variables('noProxyEnv'), variables('customCaEnv'), variables('healthEnv'), variables('databaseCredentialsEnv'), variables('smbCredentialsEnv'), variables('datadogKeysEnv')), 'probes', variables('livenessProbes'), 'resources', createObject('cpu', json('0.25'), 'memory', '0.5Gi'), 'volumeMounts', concat(variables('customCaVolumeMounts'), variables('datadogKeysVolumeMounts')))), variables('datadogAgentContainers'))]",
+          "volumes": "[concat(variables('customCaVolumes'), variables('datadogVolumes'), variables('datadogKeysVolumes'))]",
+          "scale": {
+            "minReplicas": "[if(variables('keyAvailable'), parameters('replicas'), 0)]",
+            "maxReplicas": "[if(variables('keyAvailable'), parameters('replicas'), 1)]",
+            "rules": "[if(variables('keyAvailable'), createArray(), variables('parkedScaleRules'))]"
+          }
+        }
+      },
+      "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('baseName')), createObject()), union(variables('tags'), createObject('replicas', string(parameters('replicas')), 'keyStored', if(variables('keyAvailable'), 'true', 'false'), 'databaseCredentialsStored', if(parameters('databaseCredentialsStored'), 'true', 'false'), 'datadogApiKeyStored', if(parameters('datadogApiKeyStored'), 'true', 'false'))))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+        "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), variables('bridgeKeySecretName'))]",
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+        "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', variables('registrySubscriptionId'), variables('registryResourceGroup')), 'Microsoft.Resources/deployments', format('registry-access-{0}', uniqueString(parameters('containerRegistryResourceId'))))]",
+        "[resourceId('Microsoft.Resources/deployments', format('{0}-release-import', parameters('baseName')))]",
+        "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), variables('keyVaultSecretsUserRoleDefinitionId')))]",
+        "[resourceId('Microsoft.Resources/deployments', format('{0}-vault-endpoint', parameters('baseName')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('{0}-network', parameters('baseName'))]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "resourceTags": {
+            "value": "[parameters('resourceTags')]"
+          },
+          "useExistingNetwork": {
+            "value": "[variables('useExistingNetwork')]"
+          },
+          "virtualNetworkResourceId": {
+            "value": "[parameters('virtualNetworkResourceId')]"
+          },
+          "vnetName": {
+            "value": "[variables('vnetName')]"
+          },
+          "vnetAddressPrefix": {
+            "value": "[parameters('vnetAddressPrefix')]"
+          },
+          "subnetName": {
+            "value": "[variables('subnetName')]"
+          },
+          "bridgeSubnetPrefix": {
+            "value": "[parameters('bridgeSubnetPrefix')]"
+          },
+          "networkSecurityGroupId": {
+            "value": "[variables('validNetworkSecurityGroupId')]"
+          },
+          "routeTableId": {
+            "value": "[variables('validRouteTableId')]"
+          },
+          "serviceEndpoints": {
+            "value": "[parameters('serviceEndpoints')]"
+          },
+          "staticEgressIp": {
+            "value": "[parameters('staticEgressIp')]"
+          },
+          "natGatewayId": {
+            "value": "[variables('validNatGatewayId')]"
+          },
+          "natGatewayName": {
+            "value": "[variables('natGatewayName')]"
+          },
+          "egressIpName": {
+            "value": "[variables('egressIpName')]"
+          },
+          "keyVaultPrivateEndpoint": {
+            "value": "[parameters('keyVaultPrivateEndpoint')]"
+          },
+          "keyVaultSubnetName": {
+            "value": "[variables('keyVaultSubnetName')]"
+          },
+          "keyVaultSubnetPrefix": {
+            "value": "[parameters('keyVaultSubnetPrefix')]"
+          },
+          "keyVaultSubnetNetworkSecurityGroupId": {
+            "value": "[variables('validKeyVaultSubnetNetworkSecurityGroupId')]"
+          },
+          "keyVaultSubnetRouteTableId": {
+            "value": "[variables('validKeyVaultSubnetRouteTableId')]"
+          },
+          "keyVaultSubnetServiceEndpoints": {
+            "value": "[parameters('keyVaultSubnetServiceEndpoints')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.48.1.52935",
+              "templateHash": "4700439185674061748"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region for the network resources."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Tags for every resource."
+              }
+            },
+            "resourceTags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Customer tags to keep, keyed by resource name. Each resource unions its own set under tags, so a customer key never overrides one the template sets."
+              }
+            },
+            "useExistingNetwork": {
+              "type": "bool",
+              "metadata": {
+                "description": "true: add the subnets to an existing network (virtualNetworkResourceId). false: create vnetName."
+              }
+            },
+            "virtualNetworkResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the existing virtual network. Used only when useExistingNetwork is true."
+              }
+            },
+            "vnetName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the virtual network to create. Used only when useExistingNetwork is false."
+              }
+            },
+            "vnetAddressPrefix": {
+              "type": "string",
+              "metadata": {
+                "description": "Address space for the new virtual network."
+              }
+            },
+            "subnetName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the bridge subnet, delegated to Microsoft.App/environments."
+              }
+            },
+            "bridgeSubnetPrefix": {
+              "type": "string",
+              "metadata": {
+                "description": "Address range for the bridge subnet."
+              }
+            },
+            "networkSecurityGroupId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the network security group on the bridge subnet, or empty for none."
+              }
+            },
+            "routeTableId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the route table on the bridge subnet, or empty for none."
+              }
+            },
+            "serviceEndpoints": {
+              "type": "array",
+              "metadata": {
+                "description": "Service endpoints on the bridge subnet."
+              }
+            },
+            "staticEgressIp": {
+              "type": "bool",
+              "metadata": {
+                "description": "Add a NAT gateway and public IP to the bridge subnet."
+              }
+            },
+            "natGatewayId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of your NAT gateway on the bridge subnet, or empty. main.bicep refuses it with staticEgressIp."
+              }
+            },
+            "natGatewayName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the NAT gateway. Used only when staticEgressIp is true."
+              }
+            },
+            "egressIpName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the public IP. Used only when staticEgressIp is true."
+              }
+            },
+            "keyVaultPrivateEndpoint": {
+              "type": "bool",
+              "metadata": {
+                "description": "Add the undelegated subnet the Key Vault private endpoint sits in."
+              }
+            },
+            "keyVaultSubnetName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of that subnet."
+              }
+            },
+            "keyVaultSubnetPrefix": {
+              "type": "string",
+              "metadata": {
+                "description": "Address range for that subnet."
+              }
+            },
+            "keyVaultSubnetNetworkSecurityGroupId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the network security group on that subnet, or empty for none."
+              }
+            },
+            "keyVaultSubnetRouteTableId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the route table on that subnet, or empty for none."
+              }
+            },
+            "keyVaultSubnetServiceEndpoints": {
+              "type": "array",
+              "metadata": {
+                "description": "Service endpoints on that subnet."
+              }
+            }
+          },
+          "variables": {
+            "vnetIdSegments": "[split(parameters('virtualNetworkResourceId'), '/')]",
+            "vnetSubscriptionId": "[if(parameters('useExistingNetwork'), variables('vnetIdSegments')[2], subscription().subscriptionId)]",
+            "vnetResourceGroup": "[if(parameters('useExistingNetwork'), variables('vnetIdSegments')[4], resourceGroup().name)]",
+            "subnetVnetName": "[if(parameters('useExistingNetwork'), last(variables('vnetIdSegments')), parameters('vnetName'))]",
+            "subnetNatGatewayId": "[if(parameters('staticEgressIp'), resourceId('Microsoft.Network/natGateways', parameters('natGatewayName')), parameters('natGatewayId'))]"
+          },
+          "resources": [
+            {
+              "condition": "[parameters('staticEgressIp')]",
+              "type": "Microsoft.Network/publicIPAddresses",
+              "apiVersion": "2024-05-01",
+              "name": "[parameters('egressIpName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard"
+              },
+              "properties": {
+                "publicIPAllocationMethod": "Static",
+                "publicIPAddressVersion": "IPv4"
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('egressIpName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "condition": "[parameters('staticEgressIp')]",
+              "type": "Microsoft.Network/natGateways",
+              "apiVersion": "2024-05-01",
+              "name": "[parameters('natGatewayName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard"
+              },
+              "properties": {
+                "publicIpAddresses": [
+                  {
+                    "id": "[resourceId('Microsoft.Network/publicIPAddresses', parameters('egressIpName'))]"
+                  }
+                ]
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('natGatewayName')), createObject()), parameters('tags'))]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/publicIPAddresses', parameters('egressIpName'))]"
+              ]
+            },
+            {
+              "condition": "[not(parameters('useExistingNetwork'))]",
+              "type": "Microsoft.Network/virtualNetworks",
+              "apiVersion": "2024-05-01",
+              "name": "[parameters('vnetName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "addressSpace": {
+                  "addressPrefixes": [
+                    "[parameters('vnetAddressPrefix')]"
+                  ]
+                }
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('vnetName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('bridge-subnet-{0}', uniqueString(parameters('virtualNetworkResourceId'), parameters('subnetName')))]",
+              "subscriptionId": "[variables('vnetSubscriptionId')]",
+              "resourceGroup": "[variables('vnetResourceGroup')]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "virtualNetworkName": {
+                    "value": "[variables('subnetVnetName')]"
+                  },
+                  "subnetName": {
+                    "value": "[parameters('subnetName')]"
+                  },
+                  "addressPrefix": {
+                    "value": "[parameters('bridgeSubnetPrefix')]"
+                  },
+                  "natGatewayId": {
+                    "value": "[variables('subnetNatGatewayId')]"
+                  },
+                  "networkSecurityGroupId": {
+                    "value": "[parameters('networkSecurityGroupId')]"
+                  },
+                  "routeTableId": {
+                    "value": "[parameters('routeTableId')]"
+                  },
+                  "serviceEndpoints": {
+                    "value": "[parameters('serviceEndpoints')]"
+                  },
+                  "keyVaultSubnetName": "[if(parameters('keyVaultPrivateEndpoint'), createObject('value', parameters('keyVaultSubnetName')), createObject('value', ''))]",
+                  "keyVaultSubnetPrefix": "[if(parameters('keyVaultPrivateEndpoint'), createObject('value', parameters('keyVaultSubnetPrefix')), createObject('value', ''))]",
+                  "keyVaultSubnetNetworkSecurityGroupId": "[if(parameters('keyVaultPrivateEndpoint'), createObject('value', parameters('keyVaultSubnetNetworkSecurityGroupId')), createObject('value', ''))]",
+                  "keyVaultSubnetRouteTableId": "[if(parameters('keyVaultPrivateEndpoint'), createObject('value', parameters('keyVaultSubnetRouteTableId')), createObject('value', ''))]",
+                  "keyVaultSubnetServiceEndpoints": "[if(parameters('keyVaultPrivateEndpoint'), createObject('value', parameters('keyVaultSubnetServiceEndpoints')), createObject('value', createArray()))]"
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.48.1.52935",
+                      "templateHash": "14712092866737625417"
+                    }
+                  },
+                  "parameters": {
+                    "virtualNetworkName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Name of the virtual network the subnets are added to."
+                      }
+                    },
+                    "subnetName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Name of the subnet to create."
+                      }
+                    },
+                    "addressPrefix": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Address range for the subnet. Container Apps needs /27 or larger."
+                      }
+                    },
+                    "natGatewayId": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Resource ID of a NAT gateway to attach: the template's own, or the customer's. A subnet PUT without it detaches the one the subnet has."
+                      }
+                    },
+                    "networkSecurityGroupId": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Resource ID of a network security group to attach. A subnet PUT without it detaches the one the subnet has."
+                      }
+                    },
+                    "routeTableId": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Resource ID of a route table to attach. A subnet PUT without it detaches the one the subnet has."
+                      }
+                    },
+                    "serviceEndpoints": {
+                      "type": "array",
+                      "defaultValue": [],
+                      "metadata": {
+                        "description": "Optional. Service endpoints for the subnet. A subnet PUT replaces the list with this one."
+                      }
+                    },
+                    "keyVaultSubnetName": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Name of a second, undelegated subnet for the Key Vault private endpoint. Empty when the endpoint is off."
+                      }
+                    },
+                    "keyVaultSubnetPrefix": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Address range for that subnet, /28 or larger."
+                      }
+                    },
+                    "keyVaultSubnetNetworkSecurityGroupId": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Resource ID of a network security group to attach to that subnet."
+                      }
+                    },
+                    "keyVaultSubnetRouteTableId": {
+                      "type": "string",
+                      "defaultValue": "",
+                      "metadata": {
+                        "description": "Optional. Resource ID of a route table to attach to that subnet."
+                      }
+                    },
+                    "keyVaultSubnetServiceEndpoints": {
+                      "type": "array",
+                      "defaultValue": [],
+                      "metadata": {
+                        "description": "Optional. Service endpoints for that subnet."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Network/virtualNetworks/subnets",
+                      "apiVersion": "2024-05-01",
+                      "name": "[format('{0}/{1}', parameters('virtualNetworkName'), parameters('subnetName'))]",
+                      "properties": {
+                        "addressPrefix": "[parameters('addressPrefix')]",
+                        "delegations": [
+                          {
+                            "name": "container-apps-environment",
+                            "properties": {
+                              "serviceName": "Microsoft.App/environments"
+                            }
+                          }
+                        ],
+                        "natGateway": "[if(empty(parameters('natGatewayId')), null(), createObject('id', parameters('natGatewayId')))]",
+                        "networkSecurityGroup": "[if(empty(parameters('networkSecurityGroupId')), null(), createObject('id', parameters('networkSecurityGroupId')))]",
+                        "routeTable": "[if(empty(parameters('routeTableId')), null(), createObject('id', parameters('routeTableId')))]",
+                        "serviceEndpoints": "[if(empty(parameters('serviceEndpoints')), null(), parameters('serviceEndpoints'))]",
+                        "privateEndpointNetworkPolicies": "Disabled"
+                      }
+                    },
+                    {
+                      "condition": "[not(empty(parameters('keyVaultSubnetName')))]",
+                      "type": "Microsoft.Network/virtualNetworks/subnets",
+                      "apiVersion": "2024-05-01",
+                      "name": "[format('{0}/{1}', parameters('virtualNetworkName'), if(empty(parameters('keyVaultSubnetName')), 'unused', parameters('keyVaultSubnetName')))]",
+                      "properties": {
+                        "addressPrefix": "[parameters('keyVaultSubnetPrefix')]",
+                        "networkSecurityGroup": "[if(empty(parameters('keyVaultSubnetNetworkSecurityGroupId')), null(), createObject('id', parameters('keyVaultSubnetNetworkSecurityGroupId')))]",
+                        "routeTable": "[if(empty(parameters('keyVaultSubnetRouteTableId')), null(), createObject('id', parameters('keyVaultSubnetRouteTableId')))]",
+                        "serviceEndpoints": "[if(empty(parameters('keyVaultSubnetServiceEndpoints')), null(), parameters('keyVaultSubnetServiceEndpoints'))]",
+                        "privateEndpointNetworkPolicies": "Disabled"
+                      },
+                      "dependsOn": [
+                        "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnetName'))]"
+                      ]
+                    }
+                  ],
+                  "outputs": {
+                    "subnetId": {
+                      "type": "string",
+                      "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnetName'))]"
+                    }
+                  }
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/natGateways', parameters('natGatewayName'))]",
+                "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "egressIp": {
+              "type": "string",
+              "value": "[if(parameters('staticEgressIp'), reference(resourceId('Microsoft.Network/publicIPAddresses', parameters('egressIpName')), '2024-05-01').ipAddress, '')]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "condition": "[parameters('keyVaultPrivateEndpoint')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('{0}-vault-endpoint', parameters('baseName'))]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "resourceTags": {
+            "value": "[parameters('resourceTags')]"
+          },
+          "keyVaultId": {
+            "value": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+          },
+          "virtualNetworkId": {
+            "value": "[variables('virtualNetworkId')]"
+          },
+          "subnetId": {
+            "value": "[variables('keyVaultSubnetId')]"
+          },
+          "privateEndpointName": {
+            "value": "[variables('keyVaultPrivateEndpointName')]"
+          },
+          "linkName": {
+            "value": "[format('{0}-link', parameters('baseName'))]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.48.1.52935",
+              "templateHash": "9820239701332981971"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region for the private endpoint."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Tags for every resource."
+              }
+            },
+            "resourceTags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Customer tags to keep, keyed by resource name. Each resource unions its own set under tags, so a customer key never overrides one the template sets."
+              }
+            },
+            "keyVaultId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the Key Vault the endpoint reaches."
+              }
+            },
+            "virtualNetworkId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the virtual network the private DNS zone is linked to."
+              }
+            },
+            "subnetId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the undelegated subnet the endpoint sits in."
+              }
+            },
+            "privateEndpointName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the private endpoint."
+              }
+            },
+            "linkName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the zone link to the virtual network."
+              }
+            }
+          },
+          "variables": {
+            "keyVaultPrivateDnsZoneName": "privatelink.vaultcore.azure.net"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Network/privateDnsZones",
+              "apiVersion": "2024-06-01",
+              "name": "[variables('keyVaultPrivateDnsZoneName')]",
+              "location": "global",
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), variables('keyVaultPrivateDnsZoneName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+              "apiVersion": "2024-06-01",
+              "name": "[format('{0}/{1}', variables('keyVaultPrivateDnsZoneName'), parameters('linkName'))]",
+              "location": "global",
+              "properties": {
+                "registrationEnabled": false,
+                "virtualNetwork": {
+                  "id": "[parameters('virtualNetworkId')]"
+                }
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('linkName')), createObject()), parameters('tags'))]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('keyVaultPrivateDnsZoneName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Network/privateEndpoints",
+              "apiVersion": "2024-05-01",
+              "name": "[parameters('privateEndpointName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "subnet": {
+                  "id": "[parameters('subnetId')]"
+                },
+                "privateLinkServiceConnections": [
+                  {
+                    "name": "[parameters('privateEndpointName')]",
+                    "properties": {
+                      "privateLinkServiceId": "[parameters('keyVaultId')]",
+                      "groupIds": [
+                        "vault"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('privateEndpointName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+              "apiVersion": "2024-05-01",
+              "name": "[format('{0}/{1}', parameters('privateEndpointName'), 'default')]",
+              "properties": {
+                "privateDnsZoneConfigs": [
+                  {
+                    "name": "vault",
+                    "properties": {
+                      "privateDnsZoneId": "[resourceId('Microsoft.Network/privateDnsZones', variables('keyVaultPrivateDnsZoneName'))]"
+                    }
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Network/privateDnsZones', variables('keyVaultPrivateDnsZoneName'))]",
+                "[resourceId('Microsoft.Network/privateDnsZones/virtualNetworkLinks', variables('keyVaultPrivateDnsZoneName'), parameters('linkName'))]",
+                "[resourceId('Microsoft.Network/privateEndpoints', parameters('privateEndpointName'))]"
+              ]
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+        "[resourceId('Microsoft.Resources/deployments', format('{0}-network', parameters('baseName')))]"
+      ]
+    },
+    {
+      "condition": "[variables('usePrivateRegistry')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('registry-access-{0}', uniqueString(parameters('containerRegistryResourceId')))]",
+      "subscriptionId": "[variables('registrySubscriptionId')]",
+      "resourceGroup": "[variables('registryResourceGroup')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "registryName": {
+            "value": "[variables('registryName')]"
+          },
+          "principalId": {
+            "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]"
+          },
+          "roleDefinitionId": {
+            "value": "[variables('acrPullRoleDefinitionId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.48.1.52935",
+              "templateHash": "13044259489408193906"
+            }
+          },
+          "parameters": {
+            "registryName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of an existing Azure Container Registry holding the bridge image."
+              }
+            },
+            "principalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal ID of the identity that gets the role."
+              }
+            },
+            "roleDefinitionId": {
+              "type": "string",
+              "metadata": {
+                "description": "Built-in role definition ID granted on the registry."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('registryName'))]",
+              "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('registryName')), parameters('principalId'), parameters('roleDefinitionId'))]",
+              "properties": {
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('roleDefinitionId'))]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]"
+      ]
+    },
+    {
+      "condition": "[variables('importJobEnabled')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('{0}-release-import', parameters('baseName'))]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "resourceTags": {
+            "value": "[parameters('resourceTags')]"
+          },
+          "identityName": {
+            "value": "[variables('importIdentityName')]"
+          },
+          "keyVaultName": {
+            "value": "[variables('keyVaultName')]"
+          },
+          "pullTokenSecretName": {
+            "value": "[variables('pullTokenSecretName')]"
+          },
+          "importStateSecretName": {
+            "value": "[variables('importStateSecretName')]"
+          },
+          "pullToken": {
+            "value": "[parameters('pullToken')]"
+          },
+          "pullTokenName": {
+            "value": "[parameters('pullTokenName')]"
+          },
+          "pullTokenAttributes": {
+            "value": {
+              "exp": "[if(and(variables('pullTokenGiven'), variables('pullTokenExpiryIsDate')), dateTimeToEpoch(format('{0}T00:00:00Z', parameters('pullTokenExpiry'))), null())]"
+            }
+          },
+          "importScriptName": {
+            "value": "[format('{0}-import-release', parameters('baseName'))]"
+          },
+          "sourceRegistry": {
+            "value": "[variables('sourceRegistry')]"
+          },
+          "registrySubscriptionId": {
+            "value": "[variables('registrySubscriptionId')]"
+          },
+          "registryResourceGroup": {
+            "value": "[variables('registryResourceGroup')]"
+          },
+          "registryName": {
+            "value": "[variables('registryName')]"
+          },
+          "imports": {
+            "value": "[join(variables('importLines'), '\n')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.48.1.52935",
+              "templateHash": "3824263267868741606"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region for the identity and the deployment script."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Tags for every resource."
+              }
+            },
+            "resourceTags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Customer tags to keep, keyed by resource name. Each resource unions its own set under tags, so a customer key never overrides one the template sets."
+              }
+            },
+            "identityName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the release import identity."
+              }
+            },
+            "keyVaultName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the bridge Key Vault the token and the import state live in."
+              }
+            },
+            "pullTokenSecretName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Key Vault secret holding the pull token."
+              }
+            },
+            "importStateSecretName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Key Vault secret the import job writes its state to."
+              }
+            },
+            "pullToken": {
+              "type": "securestring",
+              "metadata": {
+                "description": "Password of the pull token. Empty on a redeploy whose token is already stored."
+              }
+            },
+            "pullTokenName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the pull token."
+              }
+            },
+            "pullTokenAttributes": {
+              "type": "object",
+              "metadata": {
+                "description": "Attributes of the pull token secret: exp, the token expiry as a Unix time."
+              }
+            },
+            "importScriptName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the deployment script that imports the release."
+              }
+            },
+            "sourceRegistry": {
+              "type": "string",
+              "metadata": {
+                "description": "Registry the release is imported from."
+              }
+            },
+            "registrySubscriptionId": {
+              "type": "string",
+              "metadata": {
+                "description": "Subscription of the customer registry."
+              }
+            },
+            "registryResourceGroup": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource group of the customer registry."
+              }
+            },
+            "registryName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the customer registry."
+              }
+            },
+            "imports": {
+              "type": "string",
+              "metadata": {
+                "description": "One line per image to import: repository, digest, signed or unsigned."
+              }
+            }
+          },
+          "variables": {
+            "$fxv#0": "#!/usr/bin/env bash\n#\n# Run by the template's deployment script (Microsoft.Resources/deploymentScripts), already\n# signed in as the release import identity. Copies each release image from Quovy's registry\n# into the customer's by digest, with its cosign signature tag, the same copy\n# bridgectl.py import-image makes. `az acr import` runs inside Azure, so this container\n# needs no network path to either registry.\n#\n# Env: PULL_TOKEN (secureValue), PULL_TOKEN_NAME, SOURCE_REGISTRY, TARGET_REGISTRY,\n# TARGET_SUBSCRIPTION, IMPORTS (lines of \"<repository> sha256:<hex> signed|unsigned\").\n\nset -euo pipefail\n\nfail() { echo \"ERROR: $*\" >&2; exit 1; }\n\nfor v in PULL_TOKEN PULL_TOKEN_NAME SOURCE_REGISTRY TARGET_REGISTRY TARGET_SUBSCRIPTION IMPORTS; do\n  [[ -n \"${!v:-}\" ]] || fail \"$v is empty. Redeploy the release template unchanged.\"\ndone\n# Role assignments made earlier in this deployment can take minutes to reach the registry.\nATTEMPTS=\"${ATTEMPTS:-10}\"\nRETRY_SECONDS=\"${RETRY_SECONDS:-30}\"\n\n# Prints present, imported or missing; fails on anything a person must fix.\nimport_ref() {\n  local repository=\"$1\" source_ref=\"$2\" target_flag=\"$3\" target=\"$4\" err lowered attempt\n  for (( attempt = 1; attempt <= ATTEMPTS; attempt++ )); do\n    if err=\"$(az acr import --name \"$TARGET_REGISTRY\" --subscription \"$TARGET_SUBSCRIPTION\" \\\n        --source \"$SOURCE_REGISTRY/$repository$source_ref\" \"$target_flag\" \"$target\" \\\n        --username \"$PULL_TOKEN_NAME\" --password \"$PULL_TOKEN\" --only-show-errors --output none 2>&1)\"; then\n      echo imported; return 0\n    fi\n    # az can echo its arguments in an error, and the password is one of them.\n    err=\"${err//\"$PULL_TOKEN\"/<redacted>}\"\n    lowered=\"$(tr '[:upper:]' '[:lower:]' <<<\"$err\")\"\n    # Checked first: the message names the digest, whose hex can contain \"401\" or \"404\".\n    if [[ \"$lowered\" == *\"already exists\"* ]]; then echo present; return 0; fi\n    if [[ \"$lowered\" == *unauthorized* || \"$lowered\" == *\"authentication required\"* || \"$lowered\" == *\"(401)\"* ]]; then\n      fail \"$SOURCE_REGISTRY refused the pull token $PULL_TOKEN_NAME. It has expired, was revoked, or the password was pasted incomplete. Ask Quovy for a new token and redeploy with it.\"\n    fi\n    if [[ \"$lowered\" == *\"not found\"* || \"$lowered\" == *manifest_unknown* || \"$lowered\" == *\"(404)\"* ]]; then\n      echo missing; return 0\n    fi\n    if [[ \"$lowered\" == *authorizationfailed* || \"$lowered\" == *\"does not have authorization\"* || \"$lowered\" == *forbidden* ]] && (( attempt < ATTEMPTS )); then\n      echo \"the import identity's role on $TARGET_REGISTRY is not active yet; retrying in ${RETRY_SECONDS}s ($attempt/$ATTEMPTS)\" >&2\n      sleep \"$RETRY_SECONDS\"; continue\n    fi\n    fail \"az acr import of $SOURCE_REGISTRY/$repository$source_ref into $TARGET_REGISTRY failed: $(tail -n 3 <<<\"$err\" | tr '\\n' ' ')\"\n  done\n}\n\nwhile read -r repository digest signed; do\n  [[ -n \"$repository\" ]] || continue\n  [[ \"$digest\" =~ ^sha256:[0-9a-f]{64}$ ]] || fail \"'$digest' for $repository is not a sha256 digest. Pin the image by digest and redeploy.\"\n  hex=\"${digest#sha256:}\"\n  result=\"$(import_ref \"$repository\" \"@$digest\" --repository \"$repository\")\"\n  [[ \"$result\" != missing ]] || fail \"$SOURCE_REGISTRY/$repository@$digest does not exist. Deploy the image digests a release names; the release notes list them.\"\n  echo \"$repository@$digest: $result\"\n  [[ \"$signed\" == signed ]] || continue\n  result=\"$(import_ref \"$repository\" \":sha256-$hex.sig\" --image \"$repository:sha256-$hex.sig\")\"\n  [[ \"$result\" != missing ]] || fail \"$SOURCE_REGISTRY/$repository has no signature tag sha256-$hex.sig, so $digest cannot be shown to come from Quovy's pipeline. Do not deploy it; ask Quovy.\"\n  echo \"$repository:sha256-$hex.sig: $result\"\n  result=\"$(import_ref \"$repository\" \":sha256-$hex.att\" --image \"$repository:sha256-$hex.att\")\"\n  echo \"$repository:sha256-$hex.att: $result\"\ndone <<<\"$IMPORTS\"\necho \"release images are in $TARGET_REGISTRY\"\n",
+            "pullTokenGiven": "[not(empty(parameters('pullToken')))]",
+            "keyVaultSecretsUserRoleDefinitionId": "4633458b-17de-408a-b874-0445c86b69e6",
+            "keyVaultSecretsOfficerRoleDefinitionId": "b86a8fe4-44ce-4948-aee5-eccb2c155cd7",
+            "importerRoleDefinitionId": "577a9874-89fd-4f24-9dbd-b5034d0ad23a"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2023-01-31",
+              "name": "[parameters('identityName')]",
+              "location": "[parameters('location')]",
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('identityName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "condition": "[variables('pullTokenGiven')]",
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', parameters('keyVaultName'), parameters('pullTokenSecretName'))]",
+              "properties": {
+                "value": "[parameters('pullToken')]",
+                "contentType": "[format('Quovy registry pull token {0}', parameters('pullTokenName'))]",
+                "attributes": "[parameters('pullTokenAttributes')]"
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('pullTokenSecretName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "condition": "[variables('pullTokenGiven')]",
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', parameters('keyVaultName'), parameters('importStateSecretName'))]",
+              "properties": {
+                "value": "{}",
+                "contentType": "Quovy release import state"
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('importStateSecretName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), parameters('pullTokenSecretName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), parameters('pullTokenSecretName'), parameters('identityName'), variables('keyVaultSecretsUserRoleDefinitionId'))]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleDefinitionId'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), parameters('pullTokenSecretName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), parameters('importStateSecretName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), parameters('importStateSecretName'), parameters('identityName'), variables('keyVaultSecretsOfficerRoleDefinitionId'))]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsOfficerRoleDefinitionId'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), parameters('importStateSecretName'))]"
+              ]
+            },
+            {
+              "condition": "[variables('pullTokenGiven')]",
+              "type": "Microsoft.Resources/deploymentScripts",
+              "apiVersion": "2023-08-01",
+              "name": "[parameters('importScriptName')]",
+              "location": "[parameters('location')]",
+              "kind": "AzureCLI",
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')))]": {}
+                }
+              },
+              "properties": {
+                "azCliVersion": "2.77.0",
+                "timeout": "PT30M",
+                "retentionInterval": "PT1H",
+                "cleanupPreference": "OnSuccess",
+                "environmentVariables": [
+                  {
+                    "name": "PULL_TOKEN",
+                    "secureValue": "[parameters('pullToken')]"
+                  },
+                  {
+                    "name": "PULL_TOKEN_NAME",
+                    "value": "[parameters('pullTokenName')]"
+                  },
+                  {
+                    "name": "SOURCE_REGISTRY",
+                    "value": "[parameters('sourceRegistry')]"
+                  },
+                  {
+                    "name": "TARGET_REGISTRY",
+                    "value": "[parameters('registryName')]"
+                  },
+                  {
+                    "name": "TARGET_SUBSCRIPTION",
+                    "value": "[parameters('registrySubscriptionId')]"
+                  },
+                  {
+                    "name": "IMPORTS",
+                    "value": "[parameters('imports')]"
+                  }
+                ],
+                "scriptContent": "[variables('$fxv#0')]"
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('importScriptName')), createObject()), parameters('tags'))]",
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName'))]",
+                "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('registrySubscriptionId'), parameters('registryResourceGroup')), 'Microsoft.Resources/deployments', format('registry-import-access-{0}', uniqueString(parameters('registrySubscriptionId'), parameters('registryResourceGroup'), parameters('registryName'))))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "[format('registry-import-access-{0}', uniqueString(parameters('registrySubscriptionId'), parameters('registryResourceGroup'), parameters('registryName')))]",
+              "subscriptionId": "[parameters('registrySubscriptionId')]",
+              "resourceGroup": "[parameters('registryResourceGroup')]",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "registryName": {
+                    "value": "[parameters('registryName')]"
+                  },
+                  "principalId": {
+                    "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')), '2023-01-31').principalId]"
+                  },
+                  "roleDefinitionId": {
+                    "value": "[variables('importerRoleDefinitionId')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.48.1.52935",
+                      "templateHash": "13044259489408193906"
+                    }
+                  },
+                  "parameters": {
+                    "registryName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Name of an existing Azure Container Registry holding the bridge image."
+                      }
+                    },
+                    "principalId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Principal ID of the identity that gets the role."
+                      }
+                    },
+                    "roleDefinitionId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Built-in role definition ID granted on the registry."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('registryName'))]",
+                      "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('registryName')), parameters('principalId'), parameters('roleDefinitionId'))]",
+                      "properties": {
+                        "principalId": "[parameters('principalId')]",
+                        "principalType": "ServicePrincipal",
+                        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('roleDefinitionId'))]"
+                      }
+                    }
+                  ]
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName'))]"
+              ]
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "condition": "[variables('importJobEnabled')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('{0}-import-job', parameters('baseName'))]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "resourceTags": {
+            "value": "[parameters('resourceTags')]"
+          },
+          "jobName": {
+            "value": "[variables('importJobName')]"
+          },
+          "identityName": {
+            "value": "[variables('importIdentityName')]"
+          },
+          "environmentId": {
+            "value": "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]"
+          },
+          "containerAppName": {
+            "value": "[parameters('baseName')]"
+          },
+          "image": {
+            "value": "[variables('pinnedImportJobImage')]"
+          },
+          "registryLoginServer": {
+            "value": "[variables('registryLoginServer')]"
+          },
+          "containerRegistryResourceId": {
+            "value": "[parameters('containerRegistryResourceId')]"
+          },
+          "keyVaultName": {
+            "value": "[variables('keyVaultName')]"
+          },
+          "pullTokenSecretName": {
+            "value": "[variables('pullTokenSecretName')]"
+          },
+          "pullTokenName": {
+            "value": "[parameters('pullTokenName')]"
+          },
+          "importStateSecretName": {
+            "value": "[variables('importStateSecretName')]"
+          },
+          "sourceRegistry": {
+            "value": "[variables('sourceRegistry')]"
+          },
+          "releaseRepository": {
+            "value": "[parameters('releaseRepository')]"
+          },
+          "releaseTag": {
+            "value": "[parameters('releaseTag')]"
+          },
+          "autoUpgrade": {
+            "value": "[parameters('autoUpgrade')]"
+          },
+          "httpsProxy": {
+            "value": "[parameters('httpsProxy')]"
+          },
+          "noProxy": {
+            "value": "[parameters('noProxy')]"
+          },
+          "customCaSecrets": {
+            "value": "[variables('customCaSecrets')]"
+          },
+          "customCaVolumes": {
+            "value": "[variables('customCaVolumes')]"
+          },
+          "customCaVolumeMounts": {
+            "value": "[variables('customCaVolumeMounts')]"
+          },
+          "customCaFile": {
+            "value": "[variables('customCaFile')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.48.1.52935",
+              "templateHash": "14700573243642260007"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Azure region for the job."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Tags for every resource."
+              }
+            },
+            "resourceTags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Customer tags to keep, keyed by resource name. Each resource unions its own set under tags, so a customer key never overrides one the template sets."
+              }
+            },
+            "jobName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the job."
+              }
+            },
+            "identityName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the release import identity the job runs as."
+              }
+            },
+            "environmentId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the bridge Container Apps environment."
+              }
+            },
+            "containerAppName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the bridge container app the job upgrades."
+              }
+            },
+            "image": {
+              "type": "string",
+              "metadata": {
+                "description": "Release import job image, pinned by digest, in the customer registry."
+              }
+            },
+            "registryLoginServer": {
+              "type": "string",
+              "metadata": {
+                "description": "Login server of the customer registry."
+              }
+            },
+            "containerRegistryResourceId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the customer registry the job imports into."
+              }
+            },
+            "keyVaultName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the bridge Key Vault."
+              }
+            },
+            "pullTokenSecretName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Key Vault secret holding the pull token."
+              }
+            },
+            "pullTokenName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the pull token."
+              }
+            },
+            "importStateSecretName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Key Vault secret the job writes its state to."
+              }
+            },
+            "sourceRegistry": {
+              "type": "string",
+              "metadata": {
+                "description": "Registry the job imports from."
+              }
+            },
+            "releaseRepository": {
+              "type": "string",
+              "metadata": {
+                "description": "Repository in sourceRegistry the job follows."
+              }
+            },
+            "releaseTag": {
+              "type": "string",
+              "metadata": {
+                "description": "Tag in releaseRepository that names the current release."
+              }
+            },
+            "autoUpgrade": {
+              "type": "bool",
+              "metadata": {
+                "description": "Let the job move the bridge onto each release it imports."
+              }
+            },
+            "httpsProxy": {
+              "type": "string",
+              "metadata": {
+                "description": "Outbound proxy (HTTPS_PROXY); empty means none."
+              }
+            },
+            "noProxy": {
+              "type": "string",
+              "metadata": {
+                "description": "Hosts reached directly, bypassing the proxy (NO_PROXY)."
+              }
+            },
+            "customCaSecrets": {
+              "type": "array",
+              "metadata": {
+                "description": "The bridge app's custom-ca secret; empty without customCaCertificate."
+              }
+            },
+            "customCaVolumes": {
+              "type": "array",
+              "metadata": {
+                "description": "Secret volumes for the custom CA chain."
+              }
+            },
+            "customCaVolumeMounts": {
+              "type": "array",
+              "metadata": {
+                "description": "Mounts of the custom CA chain."
+              }
+            },
+            "customCaFile": {
+              "type": "string",
+              "metadata": {
+                "description": "Path of the mounted chain (CUSTOM_CA_FILE); empty means none."
+              }
+            }
+          },
+          "variables": {
+            "containerAppsContributorRoleDefinitionId": "358470bc-b998-42bd-ab17-a7e34c199c0f"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.App/jobs",
+              "apiVersion": "2024-03-01",
+              "name": "[parameters('jobName')]",
+              "location": "[parameters('location')]",
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')))]": {}
+                }
+              },
+              "properties": {
+                "environmentId": "[parameters('environmentId')]",
+                "workloadProfileName": "Consumption",
+                "configuration": {
+                  "triggerType": "Schedule",
+                  "replicaTimeout": 1800,
+                  "replicaRetryLimit": 0,
+                  "scheduleTriggerConfig": {
+                    "cronExpression": "17 * * * *",
+                    "parallelism": 1,
+                    "replicaCompletionCount": 1
+                  },
+                  "secrets": "[parameters('customCaSecrets')]",
+                  "registries": [
+                    {
+                      "server": "[parameters('registryLoginServer')]",
+                      "identity": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName'))]"
+                    }
+                  ]
+                },
+                "template": {
+                  "containers": [
+                    {
+                      "name": "quovy-bridge-import",
+                      "image": "[parameters('image')]",
+                      "env": [
+                        {
+                          "name": "AZURE_CLIENT_ID",
+                          "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')), '2023-01-31').clientId]"
+                        },
+                        {
+                          "name": "VAULT_NAME",
+                          "value": "[parameters('keyVaultName')]"
+                        },
+                        {
+                          "name": "PULL_TOKEN_SECRET",
+                          "value": "[parameters('pullTokenSecretName')]"
+                        },
+                        {
+                          "name": "PULL_TOKEN_NAME",
+                          "value": "[parameters('pullTokenName')]"
+                        },
+                        {
+                          "name": "STATE_SECRET",
+                          "value": "[parameters('importStateSecretName')]"
+                        },
+                        {
+                          "name": "SOURCE_REGISTRY",
+                          "value": "[parameters('sourceRegistry')]"
+                        },
+                        {
+                          "name": "RELEASE_REPOSITORY",
+                          "value": "[parameters('releaseRepository')]"
+                        },
+                        {
+                          "name": "RELEASE_TAG",
+                          "value": "[parameters('releaseTag')]"
+                        },
+                        {
+                          "name": "TARGET_REGISTRY_ID",
+                          "value": "[parameters('containerRegistryResourceId')]"
+                        },
+                        {
+                          "name": "CONTAINER_APP_ID",
+                          "value": "[resourceId('Microsoft.App/containerApps', parameters('containerAppName'))]"
+                        },
+                        {
+                          "name": "CONTAINER_NAME",
+                          "value": "quovy-bridge"
+                        },
+                        {
+                          "name": "AUTO_UPGRADE",
+                          "value": "[if(parameters('autoUpgrade'), 'true', 'false')]"
+                        },
+                        {
+                          "name": "MAX_FAILURES",
+                          "value": "3"
+                        },
+                        {
+                          "name": "TOKEN_WARN_DAYS",
+                          "value": "7"
+                        },
+                        {
+                          "name": "HTTPS_PROXY",
+                          "value": "[parameters('httpsProxy')]"
+                        },
+                        {
+                          "name": "NO_PROXY",
+                          "value": "[parameters('noProxy')]"
+                        },
+                        {
+                          "name": "CUSTOM_CA_FILE",
+                          "value": "[parameters('customCaFile')]"
+                        }
+                      ],
+                      "volumeMounts": "[parameters('customCaVolumeMounts')]",
+                      "resources": {
+                        "cpu": "[json('0.5')]",
+                        "memory": "1Gi"
+                      }
+                    }
+                  ],
+                  "volumes": "[parameters('customCaVolumes')]"
+                }
+              },
+              "tags": "[union(coalesce(tryGet(parameters('resourceTags'), parameters('jobName')), createObject()), parameters('tags'))]"
+            },
+            {
+              "condition": "[parameters('autoUpgrade')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.App/containerApps', parameters('containerAppName'))]",
+              "name": "[guid(resourceId('Microsoft.App/containerApps', parameters('containerAppName')), parameters('identityName'), variables('containerAppsContributorRoleDefinitionId'))]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('containerAppsContributorRoleDefinitionId'))]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.App/containerApps', parameters('baseName'))]",
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+        "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', variables('registrySubscriptionId'), variables('registryResourceGroup')), 'Microsoft.Resources/deployments', format('registry-access-{0}', uniqueString(parameters('containerRegistryResourceId'))))]",
+        "[resourceId('Microsoft.Resources/deployments', format('{0}-release-import', parameters('baseName')))]",
+        "[resourceId('Microsoft.Resources/deployments', format('{0}-vault-endpoint', parameters('baseName')))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "containerAppName": {
+      "type": "string",
+      "value": "[parameters('baseName')]"
+    },
+    "keyVaultName": {
+      "type": "string",
+      "value": "[variables('keyVaultName')]"
+    },
+    "identityClientId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').clientId]"
+    },
+    "identityPrincipalId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]"
+    },
+    "egressIp": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('{0}-network', parameters('baseName'))), '2025-04-01').outputs.egressIp.value]"
+    },
+    "importJobName": {
+      "type": "string",
+      "value": "[if(variables('importJobEnabled'), variables('importJobName'), '')]"
+    }
+  }
+}

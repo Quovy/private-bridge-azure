@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quovy Private Bridge customer guide</title>
+<style>
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/IBMPlexSans-VF.ttf") format("truetype"); font-weight: 100 700; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Medium.ttf") format("truetype"); font-weight: 500; }
+@font-face { font-family: "Cormorant Garamond"; src: url("fonts/CormorantGaramond-VF.ttf") format("truetype"); font-weight: 300 700; }
+
+/* Body tokens: the Quovy product UI light theme. Editorial tokens: cover, part openers and labels only. */
+:root {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.97 0 0);
+  --subtle: oklch(0.985 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --border: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.527 0.154 150.069);
+  --warning: oklch(0.554 0.135 66.442);
+  --quovy-subtle: oklch(0.987 0.002 197);
+  --quovy: oklch(0.953 0.006 240);
+  --quovy-strong: oklch(0.93 0.01 197);
+  --quovy-foreground: oklch(0.564 0.045 251);
+  --navy: #1a2944;
+  --stone: #e6c992;
+  --amber: #f5b97c;
+  --ink: #f3edee;
+  --line: oklch(0.45 0 0);
+}
+
+@page {
+  size: Letter;
+  margin: 0.85in 0.75in 0.8in;
+  @top-left { content: "Quovy Private Bridge"; font: 500 7.5pt var(--font-sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted-foreground); vertical-align: bottom; padding-bottom: 14pt; }
+  @top-right { content: "Customer guide \00B7  installer {{installer}}"; font: 400 7.5pt var(--font-sans); letter-spacing: 0.06em; color: var(--muted-foreground); vertical-align: bottom; padding-bottom: 14pt; }
+  @bottom-left { content: "{{date}}"; font: 400 7.5pt var(--font-sans); color: var(--muted-foreground); vertical-align: top; padding-top: 14pt; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 500 7.5pt var(--font-sans); color: var(--muted-foreground); vertical-align: top; padding-top: 14pt; font-variant-numeric: tabular-nums; }
+}
+@page:first { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+@page divider { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: var(--background); color: var(--foreground); font: 400 9.6pt/1.5 var(--font-sans); font-kerning: normal; orphans: 3; widows: 3; }
+@media screen {
+  body { background: var(--muted); }
+  .sheet { max-width: 8.5in; margin: 24px auto; background: var(--background); padding: 0.85in 0.75in; box-shadow: 0 1px 3px oklch(0 0 0 / 0.08); }
+  .cover, .divider { max-width: 8.5in; margin: 24px auto; }
+}
+
+/* Cover and part openers */
+.cover, .divider { background: var(--navy); color: var(--ink); width: 8.5in; height: 11in; position: relative; overflow: hidden; break-after: page; }
+.divider { page: divider; break-before: page; }
+.cover .mark { position: absolute; left: 0.9in; top: 0.9in; width: 1.55in; color: var(--ink); }
+.cover .mark svg { display: block; width: 100%; height: auto; }
+.label { font: 500 7.8pt var(--font-sans); letter-spacing: 0.32em; text-transform: uppercase; }
+.cover .label, .divider .label { color: var(--amber); }
+.cover .title { position: absolute; left: 0.9in; right: 0.9in; top: 3.7in; }
+.cover h1 { font: 500 52pt/1.02 var(--font-serif); margin: 14pt 0 18pt; letter-spacing: -0.005em; color: var(--ink); }
+.cover .sub { font: 400 17pt/1.35 var(--font-serif); color: var(--stone); max-width: 5.2in; margin: 0; }
+.cover .meta { position: absolute; left: 0.9in; right: 0.9in; bottom: 0.9in; display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.75pt solid oklch(1 0 0 / 0.22); padding-top: 14pt; font: 400 9pt/1.6 var(--font-sans); color: var(--ink); }
+.cover .meta b { font-weight: 500; }
+.cover .meta .label { display: block; color: var(--amber); margin-bottom: 4pt; font-size: 7pt; }
+.divider .inner { position: absolute; left: 0.9in; right: 0.9in; top: 3.9in; }
+.divider h2 { font: 500 44pt/1.05 var(--font-serif); color: var(--ink); margin: 10pt 0 16pt; counter-increment: none; }
+.divider h2::before { content: none; }
+.divider p { font: 400 14pt/1.4 var(--font-serif); color: var(--stone); max-width: 5in; margin: 0; }
+.divider ol { list-style: none; padding: 0; margin: 28pt 0 0; font: 400 9pt/1.9 var(--font-sans); color: var(--ink); columns: 2; column-gap: 0.4in; }
+
+/* Body type scale: 9.6 / 11.5 / 18 pt */
+main { counter-reset: sec; }
+h2 { font: 600 18pt/1.2 var(--font-sans); letter-spacing: -0.01em; margin: 0 0 8pt; padding-top: 4pt; break-after: avoid; counter-increment: sec; }
+h2::before { content: counter(sec); display: block; font: 500 7.8pt var(--font-sans); letter-spacing: 0.04em; color: var(--muted-foreground); margin-bottom: 6pt; }
+section.s { break-before: page; }
+section.s.flow { break-before: auto; margin-top: 26pt; }
+h3 { font: 600 11.5pt/1.3 var(--font-sans); margin: 16pt 0 4pt; break-after: avoid; }
+h4 { font: 600 9.6pt/1.4 var(--font-sans); margin: 12pt 0 2pt; break-after: avoid; }
+p { margin: 0 0 7pt; }
+.lede { font-size: 11pt; line-height: 1.5; color: var(--foreground); margin-bottom: 10pt; }
+ul, ol { margin: 0 0 8pt; padding-left: 15pt; }
+li { margin: 0 0 3pt; }
+li::marker { color: var(--muted-foreground); }
+strong { font-weight: 600; }
+a { color: inherit; text-decoration: none; }
+code { font: 400 0.88em var(--font-mono); background: var(--muted); border-radius: 3pt; padding: 0.5pt 3pt; overflow-wrap: anywhere; }
+pre { font: 400 7.9pt/1.55 var(--font-mono); background: var(--subtle); border: 0.75pt solid var(--border); border-radius: 6pt; padding: 8pt 10pt; margin: 4pt 0 10pt; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: inherit; }
+.keep { break-inside: avoid; }
+h2 + p, h3 + p, h4 + p, h3 + ul, h4 + ul { break-before: avoid; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin: 4pt 0 12pt; font-size: 8.5pt; line-height: 1.45; }
+thead { display: table-header-group; }
+th { text-align: left; font: 500 6.8pt var(--font-sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-foreground); border-bottom: 0.75pt solid var(--ring); padding: 0 8pt 4pt 0; vertical-align: bottom; }
+td { border-bottom: 0.75pt solid var(--border); padding: 5pt 8pt 5pt 0; vertical-align: top; }
+tr { break-inside: avoid; }
+td:first-child { font-weight: 500; }
+table.cmd td:first-child { font-weight: 400; white-space: nowrap; }
+table.cmd td:first-child code { background: none; padding: 0; }
+td code { overflow-wrap: normal; white-space: nowrap; }
+table.small { font-size: 8pt; }
+table.keep { break-inside: avoid; }
+
+/* Callouts */
+.callout { border-left: 2.5pt solid var(--ring); background: var(--subtle); border-radius: 0 6pt 6pt 0; padding: 7pt 10pt 7pt 11pt; margin: 6pt 0 12pt; break-inside: avoid; font-size: 9pt; }
+.callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+.callout .label { display: block; color: var(--muted-foreground); margin-bottom: 3pt; font-size: 6.8pt; }
+.callout.warn { border-left-color: var(--warning); }
+.callout.warn .label { color: var(--warning); }
+.callout.danger { border-left-color: var(--destructive); }
+.callout.danger .label { color: var(--destructive); }
+
+/* Figures */
+figure { margin: 8pt 0 14pt; break-inside: avoid; }
+figure svg { display: block; width: 100%; height: auto; }
+figcaption { font-size: 8.3pt; color: var(--muted-foreground); margin-top: 6pt; line-height: 1.45; }
+figcaption b { color: var(--foreground); font-weight: 600; }
+figure .fig-label { display: block; font: 500 6.8pt var(--font-sans); letter-spacing: 0.32em; text-transform: uppercase; color: var(--muted-foreground); margin-bottom: 6pt; }
+
+/* Diagram parts, all from the tokens above */
+svg text { font-family: var(--font-sans); fill: var(--foreground); }
+svg .t { font-size: 12px; font-weight: 500; }
+svg .s { font-size: 10.5px; fill: var(--muted-foreground); }
+svg .c { font-family: var(--font-mono); font-size: 8.5px; }
+svg .w { fill: var(--primary-foreground); }
+svg .ws { fill: oklch(0.82 0 0); font-size: 10.5px; }
+svg .z { font-size: 9.5px; font-weight: 500; letter-spacing: 0.22em; fill: var(--muted-foreground); }
+svg .zq { fill: var(--quovy-foreground); }
+svg .m { text-anchor: middle; }
+svg .e { text-anchor: end; }
+svg .lab { font-size: 11px; paint-order: stroke; stroke: var(--background); stroke-width: 4px; stroke-linejoin: round; }
+svg .labz { paint-order: stroke; stroke: var(--subtle); stroke-width: 4px; stroke-linejoin: round; }
+svg .labq { paint-order: stroke; stroke: var(--quovy-subtle); stroke-width: 4px; stroke-linejoin: round; }
+svg .okt { fill: var(--success); }
+svg .not { fill: var(--destructive); }
+svg .zc { fill: var(--subtle); stroke: var(--border); stroke-width: 1; }
+svg .zqr { fill: var(--quovy-subtle); stroke: var(--quovy-strong); stroke-width: 1; }
+svg .n { fill: var(--background); stroke: var(--ring); stroke-width: 1; }
+svg .nd { fill: var(--primary); stroke: none; }
+svg .nq { fill: var(--quovy); stroke: var(--quovy-strong); stroke-width: 1; }
+svg .opt { fill: var(--background); stroke: var(--ring); stroke-width: 1; stroke-dasharray: 4 3; }
+svg .nx { fill: var(--background); stroke: var(--destructive); stroke-width: 1; stroke-dasharray: 4 3; }
+svg .ln { fill: none; stroke: var(--line); stroke-width: 1.3; }
+svg .lok { fill: none; stroke: var(--success); stroke-width: 1.5; }
+svg .lno { fill: none; stroke: var(--destructive); stroke-width: 1.3; stroke-dasharray: 5 3; }
+svg .life { stroke: var(--ring); stroke-width: 1; stroke-dasharray: 3 3; }
+svg .frame { fill: none; stroke: var(--ring); stroke-width: 1; }
+svg .bar { fill: var(--ring); }
+svg .barok { fill: var(--success); }
+svg .barno { fill: var(--destructive); opacity: 0.16; }
+svg .tick { stroke: var(--line); stroke-width: 1; }
+svg .grid { stroke: var(--border); stroke-width: 1; }
+svg .ma { fill: var(--line); }
+svg .mok { fill: var(--success); }
+svg .mno { fill: var(--destructive); }
+
+/* TOC */
+.toc { margin-top: 14pt; }
+.toc .part { font: 500 6.8pt var(--font-sans); letter-spacing: 0.32em; text-transform: uppercase; color: var(--muted-foreground); margin: 10pt 0 2pt; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { display: flex; align-items: baseline; gap: 6pt; margin: 0; padding: 1.8pt 0; border-bottom: 0.75pt solid var(--border); font-size: 9.2pt; }
+.toc li .n { width: 18pt; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.toc li a { flex: 1; }
+.about { display: grid; grid-template-columns: 1fr 1fr; gap: 18pt; margin-top: 6pt; }
+.about p { font-size: 9pt; }
+.facts { width: 100%; font-size: 8.5pt; }
+
+/* Kill-switch and control tables use the same table style */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; }
+.two > div { break-inside: avoid; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mok" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mno" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+</svg>
+
+<!-- Cover -->
+<div class="cover">
+  <div class="mark" aria-label="Quovy">{{wordmark}}</div>
+  <div class="title">
+    <div class="label">Customer guide</div>
+    <h1>Quovy Private Bridge</h1>
+    <p class="sub">How the bridge connects your Azure network to Quovy, how to install it, and how to run it.</p>
+  </div>
+  <div class="meta">
+    <div><span class="label">For</span>Platform and security engineers</div>
+    <div style="text-align:right"><span class="label">Describes</span><b>Installer {{installer}}</b> &middot; bridge {{bridge}} &middot; {{date}}</div>
+  </div>
+</div>
+
+<main>
+<div class="sheet">
+<section id="about">
+  <div class="label" style="color:var(--muted-foreground)">About this guide</div>
+  <div class="about">
+    <div>
+      <p>The Quovy Private Bridge lets Quovy's agents reach systems in your Azure network that are not on the internet: internal APIs, read-only databases, file shares, secrets in your Key Vault and Windows desktops. You run the bridge in your own subscription. It connects out to Quovy and reaches only the addresses you list.</p>
+      <p>Part 1 explains how it works and what it can and cannot do, so you can decide whether to install it. Part 2 installs it. Part 3 covers running, changing and removing it.</p>
+    </div>
+    <div>
+      <table class="facts keep">
+        <tbody>
+          <tr><td>Installer release</td><td>{{installer}}</td></tr>
+          <tr><td>Bridge version</td><td>{{bridge}}</td></tr>
+          <tr><td>Datadog agent</td><td>{{agent}}</td></tr>
+          <tr><td>Runs in</td><td>Azure Container Apps, your subscription</td></tr>
+          <tr><td>Connects to</td><td><code>bridge.quovy.com</code>, port 443, outbound only</td></tr>
+          <tr><td>Admin tool</td><td><code>bridgectl.py</code>, in the release zip</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:8.3pt;color:var(--muted-foreground)">The release zip also carries <code>README.md</code>, <code>CHECKLIST.md</code> and <code>SECURITY.md</code>, the reference this guide summarises. Where they say more, they are the authority for this release.</p>
+    </div>
+  </div>
+  <nav class="toc" aria-label="Contents">
+    <div class="part">Part 1 &middot; How it works</div>
+    <ol>
+      <li><span class="n">1</span><a href="#picture">What the bridge is</a></li>
+      <li><span class="n">2</span><a href="#connect">How it connects and signs in</a></li>
+      <li><span class="n">3</span><a href="#requests">What Quovy can ask for</a></li>
+      <li><span class="n">4</span><a href="#files">Large files</a></li>
+      <li><span class="n">5</span><a href="#rdp">Remote desktops</a></li>
+      <li><span class="n">6</span><a href="#key">The bridge key</a></li>
+      <li><span class="n">7</span><a href="#stop">Stopping the bridge</a></li>
+      <li><span class="n">8</span><a href="#health">Health and the offline alert</a></li>
+      <li><span class="n">9</span><a href="#data">Where your data goes</a></li>
+      <li><span class="n">10</span><a href="#image">The image: build, signing, verification</a></li>
+      <li><span class="n">11</span><a href="#controls">Security controls</a></li>
+    </ol>
+    <div class="part">Part 2 &middot; Install</div>
+    <ol>
+      <li><span class="n">12</span><a href="#before">Before you start</a></li>
+      <li><span class="n">13</span><a href="#install">Installing</a></li>
+      <li><span class="n">14</span><a href="#creates">What the template creates</a></li>
+    </ol>
+    <div class="part">Part 3 &middot; Run</div>
+    <ol>
+      <li><span class="n">15</span><a href="#day2">Day-to-day commands</a></li>
+      <li><span class="n">16</span><a href="#shares">File shares and their limits</a></li>
+      <li><span class="n">17</span><a href="#datadog">Datadog health metrics</a></li>
+      <li><span class="n">18</span><a href="#trouble">Troubleshooting</a></li>
+      <li><span class="n">19</span><a href="#remove">Removing the bridge</a></li>
+    </ol>
+  </nav>
+</section>
+</div>
+
+<!-- Part 1 -->
+<div class="divider" id="part1">
+  <div class="inner">
+    <div class="label">Part 1</div>
+    <h2>How it works</h2>
+    <p>One outbound connection, a list of addresses you control, and nothing listening in your network.</p>
+  </div>
+</div>
+
+<div class="sheet">
+<section class="s" id="picture">
+  <h2>What the bridge is</h2>
+  <p class="lede">The bridge is a small container app that runs in your Azure network. It opens one outbound WebSocket to <code>bridge.quovy.com</code> on port 443 and keeps it open. Quovy sends requests down that connection; the bridge carries out the ones your allowlist permits and sends back the result.</p>
+  <ul>
+    <li><strong>Nothing listens inbound.</strong> The container app has no ingress, its Container Apps environment is internal, and the bridge opens no listening socket.</li>
+    <li><strong>You own the allowlist.</strong> You set it at install and change it with <code>bridgectl.py allow</code>. The bridge refuses any address not on it, whatever Quovy asks. Quovy cannot change it.</li>
+    <li><strong>Each replica is independent.</strong> The installer runs 2 replicas by default. Each holds its own connection, and Quovy spreads requests across them.</li>
+    <li><strong>Its other traffic stays in Azure.</strong> It reads its key from Key Vault at start, pulls its image from a container registry, and ships logs to your Log Analytics workspace.</li>
+  </ul>
+  <figure>
+    <span class="fig-label">Figure 1 &middot; The overall picture</span>
+    <svg viewBox="0 0 672 330" role="img" aria-label="Your Azure network holds the bridge, its Key Vault and the systems on the allowlist. The bridge dials out over a WebSocket on port 443 to Quovy. Addresses not on the allowlist are refused.">
+      <rect class="zc" x="4" y="4" width="440" height="322" rx="10"/>
+      <rect class="zqr" x="484" y="4" width="184" height="322" rx="10"/>
+      <text class="z" x="20" y="26">YOUR AZURE NETWORK</text>
+      <text class="z zq" x="500" y="26">QUOVY</text>
+      <g>
+        <rect class="n" x="20" y="42" width="210" height="40" rx="6"/><text class="t" x="32" y="58">Internal HTTPS APIs</text><text class="s" x="32" y="73">MCP, REST, SOAP</text>
+        <rect class="n" x="20" y="90" width="210" height="40" rx="6"/><text class="t" x="32" y="106">MySQL databases</text><text class="s" x="32" y="121">read-only SQL</text>
+        <rect class="n" x="20" y="138" width="210" height="40" rx="6"/><text class="t" x="32" y="154">File shares</text><text class="s" x="32" y="169">Azure Files, Windows shares (SMB)</text>
+        <rect class="n" x="20" y="186" width="210" height="40" rx="6"/><text class="t" x="32" y="202">Key Vault secrets</text><text class="s" x="32" y="217">logins kept in a vault of yours</text>
+        <rect class="n" x="20" y="234" width="210" height="40" rx="6"/><text class="t" x="32" y="250">Windows desktops</text><text class="s" x="32" y="265">remote desktop, port 3389</text>
+        <rect class="nx" x="20" y="284" width="210" height="32" rx="6"/><text class="t" x="32" y="304">Any other address</text>
+      </g>
+      <rect class="n" x="300" y="48" width="128" height="44" rx="6"/><text class="t m" x="364" y="66">Key Vault</text><text class="s m" x="364" y="81">holds the bridge key</text>
+      <path class="ln" d="M364 138 V96" marker-end="url(#a)"/><text class="s labz" x="370" y="121">reads it at start</text>
+      <rect class="nd" x="300" y="138" width="128" height="72" rx="8"/>
+      <text class="t m w" x="364" y="164">Quovy bridge</text><text class="m ws" x="364" y="181">container app</text><text class="m ws" x="364" y="196">2 replicas</text>
+      <g>
+        <path class="lok" d="M300 166 L234 62" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 170 L234 110" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 174 L234 158" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 178 L234 206" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 182 L234 254" marker-end="url(#ok)"/>
+        <path class="lno" d="M300 196 L234 298" marker-end="url(#no)"/>
+      </g>
+      <text class="lab labz okt" x="240" y="40" style="font-weight:500">on the</text>
+      <text class="lab labz okt" x="240" y="52" style="font-weight:500">allowlist</text>
+      <text class="lab labz not" x="282" y="276" style="font-weight:500">refused</text>
+      <rect class="nq" x="500" y="138" width="152" height="72" rx="8"/>
+      <text class="t m" x="576" y="167">Quovy platform</text><text class="s m" x="576" y="184">bridge.quovy.com</text>
+      <path class="ln" d="M428 174 H497" marker-end="url(#a)" style="stroke-width:1.8"/>
+      <text class="lab m" x="462" y="165" style="font-weight:500">WebSocket, 443</text>
+      <text class="lab m s" x="462" y="190">outbound</text>
+      <text class="s m" x="364" y="236">No ingress.</text><text class="s m" x="364" y="250">Nothing listens.</text>
+      <text class="s m" x="576" y="236">Never opens a</text><text class="s m" x="576" y="250">connection inward.</text>
+    </svg>
+    <figcaption><b>The bridge dials out and reaches only what your allowlist names.</b> A request for any other address is refused inside your network, before anything is sent.</figcaption>
+  </figure>
+</section>
+
+<section class="s" id="connect">
+  <h2>How it connects and signs in</h2>
+  <p class="lede">The bridge signs in with its bridge key, a secret Quovy issues once per bridge. Quovy keeps only a SHA-256 hash of the key and compares it in constant time.</p>
+  <figure>
+    <span class="fig-label">Figure 2 &middot; Connecting and staying connected</span>
+    <svg viewBox="0 0 672 440" role="img" aria-label="Sequence: the bridge opens an outbound HTTPS connection on port 443 to bridge.quovy.com, sends its key and asks to keep the connection open as a WebSocket; Quovy checks the key, the workspace IP allowlist and that private bridges are on; within 10 seconds the bridge introduces itself with its version, what it can reach and its allowlist; Quovy accepts and can send requests; every 30 seconds Quovy runs a keepalive check, rechecking the key and workspace rules, and the bridge answers; no answer for 75 seconds closes the connection; a refusal closes it with a reason.">
+      <rect class="zc" x="4" y="4" width="330" height="432" rx="10"/>
+      <rect class="zqr" x="338" y="4" width="330" height="432" rx="10"/>
+      <text class="z" x="20" y="26">YOUR NETWORK</text>
+      <text class="z zq" x="354" y="26">QUOVY</text>
+      <rect class="nd" x="40" y="38" width="140" height="34" rx="6"/><text class="t m w" x="110" y="60">Bridge</text>
+      <rect class="nq" x="490" y="38" width="140" height="34" rx="6"/><text class="t m" x="560" y="60">bridge.quovy.com</text>
+      <line class="life" x1="110" y1="72" x2="110" y2="424"/>
+      <line class="life" x1="560" y1="72" x2="560" y2="424"/>
+      <path class="ln" d="M110 104 H557" marker-end="url(#a)"/>
+      <text class="lab m" x="335" y="97" style="font-weight:500">1  Opens an outbound HTTPS connection, port 443</text>
+      <text class="lab m s" x="335" y="119">sends the bridge key and asks to keep the connection open as a WebSocket</text>
+      <rect class="n" x="440" y="130" width="220" height="56" rx="6"/>
+      <text class="s" x="452" y="147"><tspan class="t" style="font-size:11px;fill:var(--foreground)">2</tspan>  Checks the key's hash,</text>
+      <text class="s" x="466" y="161">the workspace IP allowlist, and</text>
+      <text class="s" x="466" y="175">that private bridges are on</text>
+      <path class="ln" d="M110 214 H557" marker-end="url(#a)"/>
+      <text class="lab m" x="335" y="207" style="font-weight:500">3  Introduces itself, within 10 s</text>
+      <text class="lab m s" x="335" y="229">its version, what it can reach, and its allowlist</text>
+      <path class="ln" d="M560 256 H113" marker-end="url(#a)"/>
+      <text class="lab m" x="335" y="249" style="font-weight:500">4  Accepts: requests can start</text>
+      <rect class="frame" x="24" y="276" width="624" height="74" rx="6"/>
+      <rect x="24" y="276" width="78" height="18" rx="4" style="fill:var(--muted);stroke:var(--ring)"/>
+      <text class="s m" x="63" y="289" style="fill:var(--foreground)">every 30 s</text>
+      <path class="ln" d="M560 314 H113" marker-end="url(#a)"/>
+      <text class="lab m" x="335" y="307" style="font-weight:500">5  Keepalive check: Quovy rechecks the key and the workspace rules</text>
+      <path class="ln" d="M110 340 H557" marker-end="url(#a)"/>
+      <text class="lab m" x="335" y="334" style="font-weight:500">The bridge answers, so Quovy knows it is still there</text>
+      <text class="s m" x="336" y="368">No answer for 75 s: Quovy closes the connection. The bridge reconnects on its own.</text>
+      <path class="lno" d="M560 398 H113" marker-end="url(#no)"/>
+      <text class="lab m not" x="335" y="391" style="font-weight:500">Refused: the connection closes with a reason the bridge logs</text>
+      <text class="lab m s" x="335" y="414">key revoked, private bridges off, or 50 failed keys in 15 min</text>
+    </svg>
+    <figcaption><b>Every 30 seconds Quovy re-checks the key and the workspace rules.</b> Revoking the key or turning the feature off ends the connection within that window.</figcaption>
+  </figure>
+  <ul>
+    <li>A WebSocket starts as an ordinary HTTPS request, so a proxy or firewall sees outbound TLS on port 443 to <code>bridge.quovy.com</code>, and then stays open so either side can send. The bridge sends its key in that request's <code>Authorization</code> header.</li>
+    <li>The key has the form <code>qbr_&lt;workspace&gt;.&lt;bridge&gt;.&lt;secret&gt;</code>, with 32 random bytes of secret. It lives only in the Key Vault the installer creates in your subscription (see <a href="#key">The bridge key</a>).</li>
+    <li>If your workspace uses an IP allowlist, the bridge must connect from an address on it. Azure's default outbound addresses change without notice, so tick <strong>fixed outbound IP</strong> at install (see <a href="#before">Before you start</a>).</li>
+    <li>After 50 failed sign-ins from one address in 15 minutes, Quovy refuses keys from that address for a while. The bridge logs what to do.</li>
+  </ul>
+</section>
+
+<section class="s" id="requests">
+  <h2>What Quovy can ask for</h2>
+  <p class="lede">Quovy can send the bridge five kinds of request, and nothing else. Each names an address, and the bridge checks it against the allowlist before doing anything.</p>
+  <table>
+    <thead><tr><th style="width:17%">Request</th><th style="width:29%">Allowlist entry</th><th>What the bridge does, and its limits</th></tr></thead>
+    <tbody>
+      <tr><td>HTTP call</td><td><code>https://host[:port][/path]</code></td><td>Sends a <code>POST</code> or <code>DELETE</code> to an API (MCP, REST, SOAP). Response up to 4 MiB minus 64 KiB; 55 s upstream timeout. Redirects are refused. Drops the <code>host</code>, <code>content-length</code>, <code>connection</code> and <code>authorization</code> headers Quovy sends, then adds the headers you configured for that address. Returns only the <code>content-type</code> and <code>mcp-session-id</code> response headers.</td></tr>
+      <tr><td>SQL query</td><td><code>mysql://host[:3306][/database]</code></td><td>Runs one statement in a read-only transaction. Refuses a statement that does not start with <code>SELECT</code>, <code>WITH</code>, <code>SHOW</code>, <code>DESCRIBE</code> or <code>EXPLAIN</code>, or that writes to a file. Returns up to 1,000 rows. Signs in with credentials held in your Key Vault.</td></tr>
+      <tr><td>File fetch</td><td><code>https://host[/path]</code><br>or <code>smb://server[:445]/<wbr>share[/folder]</code></td><td>Streams a file of up to 256 MiB, with a timeout of 1 to 120 s. Over HTTPS: <code>GET</code>, <code>HEAD</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code> or <code>DELETE</code>, optionally signed in with the bridge's managed identity (this is how it reads Azure Files). Quovy's Azure Files tools send only <code>GET</code> and <code>HEAD</code> to list and read, and <code>PUT</code> or <code>DELETE</code> to write and delete, within the integration's <a href="#shares">Permission policy</a>. Over SMB: read only. Redirects come back to Quovy; the bridge does not follow them.</td></tr>
+      <tr><td>Remote desktop</td><td><code>rdp://host[:3389]</code></td><td>Opens a TCP connection to a Windows desktop and copies bytes both ways. See <a href="#rdp">Remote desktops</a>.</td></tr>
+      <tr><td>Secret read</td><td><code>kv://vault/secret</code></td><td>Reads or checks one secret in a Key Vault of yours, with the bridge's identity. The value is sealed to the Quovy component that asked for it (X25519, HKDF-SHA256, AES-256-GCM).</td></tr>
+    </tbody>
+  </table>
+  <div class="two">
+    <div>
+      <h4>Allowlist rules</h4>
+      <ul>
+        <li>An HTTPS entry matches the same origin (scheme, host and port) and, if it has a path, only that path and the paths below it, on whole segments.</li>
+        <li>Paths with <code>.</code> or <code>..</code> segments, or encoded slashes, are refused.</li>
+        <li>An Azure file share entry should name the share, not the bare storage account (see <a href="#shares">File shares</a>).</li>
+        <li><code>bridgectl.py allow add</code> also accepts <code>http://</code> entries. Prefer <code>https://</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Minimum bridge versions</h4>
+      <table class="small keep">
+        <tbody>
+          <tr><td><code>kv://</code> secret reads</td><td>0.8.0</td></tr>
+          <tr><td>Datadog key sent by Quovy</td><td>0.9.0</td></tr>
+          <tr><td><code>smb://</code> Windows shares</td><td>0.10.0</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:8.5pt">This release ships bridge {{bridge}}, which has all three. Frames on the connection are at most 4 MiB.</p>
+    </div>
+  </div>
+  <figure>
+    <span class="fig-label">Figure 3 &middot; One call, end to end</span>
+    <svg viewBox="0 0 672 330" role="img" aria-label="Sequence: Quovy sends a request over the open WebSocket; the bridge checks the address against the allowlist and adds credentials from your Key Vault; the bridge calls the allowed system; the response returns to the bridge; the bridge replies to Quovy. A request for an address not on the allowlist is refused and nothing is sent.">
+      <rect class="zc" x="4" y="4" width="416" height="322" rx="10"/>
+      <rect class="zqr" x="424" y="4" width="244" height="322" rx="10"/>
+      <text class="z" x="20" y="26">YOUR NETWORK</text>
+      <text class="z zq" x="440" y="26">QUOVY</text>
+      <rect class="n" x="20" y="38" width="130" height="34" rx="6"/><text class="t m" x="85" y="60">Allowed system</text>
+      <rect class="nd" x="230" y="38" width="130" height="34" rx="6"/><text class="t m w" x="295" y="60">Bridge</text>
+      <rect class="nq" x="490" y="38" width="150" height="34" rx="6"/><text class="t m" x="565" y="60">Quovy agent</text>
+      <line class="life" x1="85" y1="72" x2="85" y2="316"/>
+      <line class="life" x1="295" y1="72" x2="295" y2="316"/>
+      <line class="life" x1="565" y1="72" x2="565" y2="316"/>
+      <path class="ln" d="M565 100 H298" marker-end="url(#a)"/>
+      <text class="lab m" x="431" y="93" style="font-weight:500">1  Sends a request on the open WebSocket</text>
+      <text class="lab m s" x="431" y="115">for example a SQL query</text>
+      <rect class="n" x="196" y="128" width="198" height="58" rx="6"/>
+      <text class="s" x="208" y="145"><tspan class="t" style="font-size:11px;fill:var(--foreground)">2</tspan>  Address on the allowlist?</text>
+      <text class="s" x="222" y="160">Adds credentials from your</text>
+      <text class="s" x="222" y="174">Key Vault; Quovy never sees them</text>
+      <path class="ln" d="M295 212 H88" marker-end="url(#a)"/>
+      <text class="lab e" x="283" y="205" style="font-weight:500">3  Makes the call</text>
+      <text class="lab e s" x="283" y="227">HTTPS, MySQL with TLS, SMB</text>
+      <path class="ln" d="M85 250 H292" marker-end="url(#a)"/>
+      <text class="lab" x="97" y="244" style="font-weight:500">4  The answer</text>
+      <path class="ln" d="M295 272 H562" marker-end="url(#a)"/>
+      <text class="lab m" x="428" y="266" style="font-weight:500">5  Sends the result back</text>
+      <path class="lno" d="M295 304 H562" marker-end="url(#no)"/>
+      <text class="lab m not" x="428" y="298" style="font-weight:500">or: not on the allowlist, refused, nothing sent</text>
+    </svg>
+    <figcaption><b>The allowlist check and the credentials both stay on your side.</b> Quovy sends the request; the bridge decides whether it goes anywhere.</figcaption>
+  </figure>
+  <h4>Retries and read-only</h4>
+  <p>If a replica's connection drops mid-request, Quovy sends the request again, at most twice, to another live connection: the other replica, or the same one once it has reconnected, waiting up to 10 s for one. It does this only for reads: SQL queries, file <code>GET</code> and <code>HEAD</code>, and secret reads. It never resends an HTTP call or a remote desktop session; those fail and the agent sees the error.</p>
+  <div class="callout warn">
+    <span class="label">Read-only is your grant, not the bridge</span>
+    <p>An HTTP call can be a <code>POST</code> or <code>DELETE</code> carrying the credential you configured for that address, so what Quovy can change there is exactly what that credential may change. The SQL check is a guard; the database user's grants are the boundary. Give the bridge identity and every account it uses the least privilege the integration needs. In particular, allowlisting <code>graph.microsoft.com</code> hands Quovy a Microsoft Graph token with every application permission the bridge identity holds.</p>
+  </div>
+</section>
+
+<section class="s" id="files">
+  <h2>Large files</h2>
+  <p class="lede">A file fetch streams the file through the bridge. Quovy's request says how the bytes come back: in 1 MiB chunks on the WebSocket, or streamed by HTTPS straight to Quovy storage through <code>bridge.quovy.com</code>.</p>
+  <figure>
+    <span class="fig-label">Figure 4 &middot; The large-file download path</span>
+    <svg viewBox="0 0 672 290" role="img" aria-label="Quovy asks the bridge for a file over the WebSocket. The bridge reads it from an allowed file source and either returns it in 1 MiB chunks on the WebSocket or streams it by HTTPS POST to bridge.quovy.com, signed in with the bridge key, into Quovy storage.">
+      <rect class="zc" x="4" y="4" width="430" height="282" rx="10"/>
+      <rect class="zqr" x="438" y="4" width="230" height="282" rx="10"/>
+      <text class="z" x="20" y="26">YOUR NETWORK</text>
+      <text class="z zq" x="454" y="26">QUOVY</text>
+      <rect class="n" x="20" y="118" width="150" height="56" rx="6"/><text class="t m" x="95" y="142">File source</text><text class="s m" x="95" y="158">Azure Files, HTTPS, SMB</text>
+      <rect class="nd" x="250" y="118" width="130" height="56" rx="8"/><text class="t m w" x="315" y="150">Bridge</text>
+      <rect class="nq" x="476" y="44" width="176" height="56" rx="6"/><text class="t m" x="564" y="68">Quovy</text><text class="s m" x="564" y="84">over the open WebSocket</text>
+      <rect class="nq" x="476" y="196" width="176" height="56" rx="6"/><text class="t m" x="564" y="220">Quovy storage</text><text class="s m" x="564" y="236">via bridge.quovy.com</text>
+      <path class="ln" d="M476 64 L384 124" marker-end="url(#a)"/>
+      <text class="lab e" x="426" y="78" style="font-weight:500">1  Asks for a file</text>
+      <path class="ln" d="M170 146 H246" marker-end="url(#a)"/>
+      <text class="lab m" x="208" y="138" style="font-weight:500">2  Reads it</text>
+      <text class="lab m s" x="208" y="161">as a stream</text>
+      <path class="ln" d="M380 138 L473 86" marker-end="url(#a)"/>
+      <text class="lab labq" x="446" y="128" style="font-weight:500">3a  Sends it back in 1 MiB</text>
+      <text class="lab labq s" x="446" y="142">chunks on the WebSocket</text>
+      <path class="lok" d="M380 160 L473 214" marker-end="url(#ok)"/>
+      <text class="lab labq" x="446" y="162" style="font-weight:500">3b  Or streams it by HTTPS</text>
+      <text class="lab labq s" x="446" y="176">to Quovy storage, signed</text>
+      <text class="lab labq s" x="446" y="189">in with the bridge key</text>
+      <text class="s" x="20" y="270">Up to 256 MiB and 120 s per file. Only addresses on the allowlist.</text>
+    </svg>
+    <figcaption><b>Large file bodies go by HTTPS to Quovy storage.</b> They use the same outbound route and host as the WebSocket, so no extra firewall rule is needed.</figcaption>
+  </figure>
+</section>
+
+<section class="s" id="rdp">
+  <h2>Remote desktops</h2>
+  <p class="lede">An agent can work on a Windows desktop in your network over the Remote Desktop protocol. The bridge carries the session but cannot read it.</p>
+  <figure>
+    <span class="fig-label">Figure 5 &middot; The remote desktop path</span>
+    <svg viewBox="0 0 672 270" role="img" aria-label="Quovy asks the bridge over its existing WebSocket to open a tunnel. The bridge checks the rdp allowlist entry, opens TCP to the Windows desktop on port 3389, and dials a second outbound WebSocket to Quovy. Remote Desktop's own TLS runs end to end between Quovy's agent sandbox and the desktop; the bridge copies ciphertext.">
+      <rect class="zc" x="4" y="4" width="420" height="262" rx="10"/>
+      <rect class="zqr" x="428" y="4" width="240" height="262" rx="10"/>
+      <text class="z" x="20" y="26">YOUR NETWORK</text>
+      <text class="z zq" x="444" y="26">QUOVY</text>
+      <path class="lok" d="M85 74 H558" style="stroke-width:2.5"/>
+      <path class="lok" d="M85 74 V146 M558 74 V172" style="stroke-dasharray:3 3"/>
+      <text class="lab m okt" x="322" y="64" style="font-weight:600">4  Remote Desktop's TLS, end to end: the bridge copies ciphertext</text>
+      <rect class="n" x="20" y="150" width="130" height="56" rx="6"/><text class="t m" x="85" y="174">Windows desktop</text><text class="s m" x="85" y="190">port 3389</text>
+      <rect class="nd" x="228" y="150" width="120" height="56" rx="8"/><text class="t m w" x="288" y="182">Bridge</text>
+      <rect class="nq" x="470" y="110" width="176" height="128" rx="8"/><text class="t m" x="558" y="130">Quovy</text>
+      <rect class="n" x="486" y="176" width="144" height="48" rx="6"/><text class="t m" x="558" y="196">Agent sandbox</text><text class="s m" x="558" y="212">RDP client</text>
+      <path class="ln" d="M150 178 H225" marker-start="url(#a)" marker-end="url(#a)"/>
+      <text class="lab m" x="188" y="170" style="font-weight:500">2  Connects</text>
+      <path class="ln" d="M470 160 H351" marker-end="url(#a)"/>
+      <text class="lab m" x="410" y="152" style="font-weight:500">1  Asks for a session</text>
+      <path class="ln" d="M348 194 H483" marker-end="url(#a)" style="stroke-width:1.8"/>
+      <text class="lab m" x="410" y="212" style="font-weight:500">3  Opens a second</text>
+      <text class="lab m s" x="410" y="226">WebSocket, port 443</text>
+      <text class="s" x="20" y="234">On the allowlist as rdp://host[:port].</text><text class="s" x="20" y="250">Nothing is opened toward your network.</text>
+    </svg>
+    <figcaption><b>The bridge opens a second outbound connection for each session.</b> Remote Desktop's own encryption runs between Quovy's agent sandbox and your desktop.</figcaption>
+  </figure>
+  <ul>
+    <li>Quovy records each remote desktop session in its audit log, shown on the bridge's Activity tab.</li>
+    <li>Changing the allowlist restarts the bridge, which ends any open session.</li>
+    <li>The Windows sign-in an agent uses is stored in Quovy's vault in this release. <code>bridgectl.py store-login</code> can already put one in a Key Vault of yours; see <a href="#day2">Day-to-day commands</a>.</li>
+  </ul>
+</section>
+
+<section class="s" id="key">
+  <h2>The bridge key</h2>
+  <p class="lede">A workspace admin creates the bridge in Quovy under <strong>Settings &rarr; Private bridges</strong>. Quovy shows its key once and keeps only the hash.</p>
+  <ul>
+    <li><strong>Where it lives.</strong> Only in the secret <code>quovy-bridge-key</code> in the Key Vault the installer creates. The container app reads it through a Key Vault reference with the bridge's managed identity.</li>
+    <li><strong>Not in deployment history.</strong> The wizard passes it as a secure parameter, which Azure does not record. A redeploy never replays it, so it cannot overwrite the stored key.</li>
+    <li><strong>Typed only at hidden prompts.</strong> <code>bridgectl.py set-key</code> and <code>rotate</code> read it without echo and send it straight to Azure Resource Manager. It is never written to disk or put on a command line.</li>
+  </ul>
+  <h3>Rotation</h3>
+  <p>Rotate in Quovy, then store the new key with <code>bridgectl.py rotate</code>. Storing it restarts the replicas on the new key. By default Quovy accepts the old key for 24 hours, so the bridge stays connected while you do this.</p>
+  <figure>
+    <span class="fig-label">Figure 6 &middot; Key rotation timeline</span>
+    <svg viewBox="0 0 672 270" role="img" aria-label="Timeline. Default rotation: the old key is accepted for 24 hours after rotation and the new key from rotation onward; you run bridgectl rotate inside the window and the bridge stays connected. Rotate and stop now: the old key stops at once and the bridge is offline until you run bridgectl rotate.">
+      <text class="z" x="8" y="20">ROTATE (DEFAULT)</text>
+      <rect class="bar" x="120" y="36" width="460" height="16" rx="3"/><text class="s" x="128" y="48" style="fill:var(--foreground)">old key accepted</text>
+      <rect class="barok" x="150" y="60" width="514" height="16" rx="3"/><text class="w" x="158" y="72" style="font-size:10.5px">new key accepted</text>
+      <line class="tick" x1="236" y1="30" x2="236" y2="100" style="stroke-dasharray:3 3"/>
+      <text class="lab" x="242" y="96" style="font-weight:500">you run bridgectl.py rotate</text><text class="lab s" x="242" y="111">restarts on the new key, stays connected</text>
+      <line class="tick" x1="580" y1="30" x2="580" y2="112" style="stroke-dasharray:3 3"/>
+      <text class="lab e" x="660" y="112">old key refused</text>
+      <text class="z" x="8" y="142">ROTATE, STOP NOW</text>
+      <rect class="bar" x="120" y="156" width="30" height="16" rx="3"/>
+      <rect class="barok" x="150" y="180" width="514" height="16" rx="3"/><text class="w" x="342" y="192" style="font-size:10.5px">new key accepted</text>
+      <rect class="barno" x="150" y="152" width="86" height="48"/>
+      <text class="lab not" x="156" y="168" style="font-weight:500">offline</text>
+      <line class="tick" x1="236" y1="150" x2="236" y2="220" style="stroke-dasharray:3 3"/>
+      <text class="lab" x="242" y="216" style="font-weight:500">you run bridgectl.py rotate: back online</text>
+      <line class="tick" x1="110" y1="240" x2="664" y2="240"/>
+      <line class="tick" x1="150" y1="234" x2="150" y2="246"/><text class="s m" x="150" y="262">rotated in Quovy</text>
+      <line class="tick" x1="580" y1="234" x2="580" y2="246"/><text class="s m" x="580" y="262">24 h later</text>
+    </svg>
+    <figcaption><b>Run <code>rotate</code> inside the 24-hour window and the bridge never drops.</b> For a key that may be exposed, the admin unticks the window: the old key stops at once.</figcaption>
+  </figure>
+  <ul>
+    <li>Only the key just replaced is honoured. A second rotation ends the first one's window.</li>
+    <li>Removing the bridge in Quovy refuses every key at once. Quovy blocks removal while an integration, desktop or Key Vault login still uses the bridge.</li>
+    <li>Quovy records each rotation in its audit log.</li>
+  </ul>
+</section>
+
+<section class="s" id="stop">
+  <h2>Stopping the bridge</h2>
+  <p class="lede">You and Quovy can each cut the bridge off, independently. Your controls come first: none of them needs Quovy.</p>
+  <figure>
+    <span class="fig-label">Figure 7 &middot; Who can cut what, and how fast</span>
+    <svg viewBox="0 0 672 462" role="img" aria-label="Grid of kill switches. You, at once: block outbound 443 to bridge.quovy.com; remove an address from the allowlist, and the bridge restarts and refuses it; uninstall the bridge. You, next request: revoke a database, identity, Key Vault or file-share grant. Quovy, at once: remove the bridge, and every key is refused; rotate the key and stop now, and the bridge is dropped. Quovy, within 30 seconds: turn off private bridges for the workspace, or change the workspace IP allowlist, which drops a bridge whose address is not on it. Quovy, after 24 hours: the old key of a rotation with grace stops.">
+      <rect class="zc" x="0" y="34" width="672" height="250" rx="8"/>
+      <rect class="zqr" x="0" y="292" width="672" height="166" rx="8"/>
+      <text class="z" x="60" y="22">AT ONCE</text><text class="z" x="272" y="22">NEXT REQUEST</text><text class="z" x="400" y="22">WITHIN 30 S</text><text class="z" x="548" y="22">AFTER 24 H</text>
+      <line class="grid" x1="268" y1="34" x2="268" y2="458"/><line class="grid" x1="396" y1="34" x2="396" y2="458"/><line class="grid" x1="544" y1="34" x2="544" y2="458"/>
+      <text class="t" x="14" y="58">You</text>
+      <text class="t" x="14" y="316" style="fill:var(--quovy-foreground)">Quovy</text>
+      <rect class="n" x="60" y="46" width="202" height="58" rx="5"/><text class="t" x="70" y="64" style="font-size:11px">Block outbound 443</text><text class="t" x="70" y="78" style="font-size:11px">to bridge.quovy.com</text><text class="s" x="70" y="95">the connection drops</text>
+      <rect class="n" x="60" y="112" width="202" height="90" rx="5"/><text class="t" x="70" y="130" style="font-size:11px">Remove an address from</text><text class="t" x="70" y="144" style="font-size:11px">the allowlist</text><text class="c" x="70" y="161">bridgectl.py allow remove &lt;address&gt;</text><text class="s" x="70" y="175">the bridge restarts and refuses</text><text class="s" x="70" y="188">that address</text>
+      <rect class="n" x="60" y="210" width="202" height="64" rx="5"/><text class="t" x="70" y="228" style="font-size:11px">Uninstall the bridge</text><text class="c" x="70" y="245">bridgectl.py uninstall</text><text class="s" x="70" y="259">deletes the installation</text>
+      <rect class="n" x="274" y="46" width="116" height="116" rx="5"/><text class="t" x="284" y="64" style="font-size:11px">Revoke a grant</text><text class="s" x="284" y="81">database user,</text><text class="s" x="284" y="94">identity role,</text><text class="s" x="284" y="107">kv:// secret grant,</text><text class="s" x="284" y="120">file-share account</text><text class="s" x="284" y="133"></text><text class="s" x="284" y="146">the next call fails</text>
+      <rect class="n" x="60" y="304" width="202" height="46" rx="5"/><text class="t" x="70" y="322" style="font-size:11px">Remove the bridge</text><text class="s" x="70" y="339">every key refused</text>
+      <rect class="n" x="60" y="358" width="202" height="46" rx="5"/><text class="t" x="70" y="376" style="font-size:11px">Rotate the key, stop now</text><text class="s" x="70" y="393">the bridge is dropped</text>
+      <rect class="n" x="402" y="304" width="136" height="46" rx="5"/><text class="t" x="412" y="322" style="font-size:11px">Turn off private bridges</text><text class="s" x="412" y="339">for the workspace</text>
+      <rect class="n" x="402" y="358" width="136" height="88" rx="5"/><text class="t" x="412" y="376" style="font-size:11px">Change the workspace</text><text class="t" x="412" y="390" style="font-size:11px">IP allowlist</text><text class="s" x="412" y="407">drops the bridge if</text><text class="s" x="412" y="420">its address is not</text><text class="s" x="412" y="433">on the list</text>
+      <rect class="n" x="550" y="304" width="114" height="74" rx="5"/><text class="t" x="560" y="322" style="font-size:11px">Rotate the key</text><text class="t" x="560" y="336" style="font-size:11px">with grace</text><text class="s" x="560" y="353">the old key stops</text><text class="s" x="560" y="366">after 24 h</text>
+    </svg>
+    <figcaption><b>Blocking egress or editing the allowlist works without Quovy.</b> Quovy's switches end the connection through the key and workspace checks in <a href="#connect">section 2</a>.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th style="width:28%">Switch</th><th style="width:18%">Who</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>Block outbound 443 to <code>bridge.quovy.com</code></td><td>You (firewall)</td><td>The connection drops at once; the bridge cannot reconnect.</td></tr>
+      <tr><td><code>bridgectl.py allow remove &lt;address&gt;</code></td><td>You</td><td>The bridge restarts and refuses that address. Removing the last entry needs <code>--yes</code>, because a bridge with an empty allowlist refuses to start.</td></tr>
+      <tr><td>Revoke a database, identity, <code>kv://</code> or file-share grant</td><td>You</td><td>The next request that needs it fails. Role changes take a few minutes to apply in Azure.</td></tr>
+      <tr><td><code>bridgectl.py uninstall</code></td><td>You</td><td>Deletes the installation (see <a href="#remove">Removing the bridge</a>).</td></tr>
+      <tr><td>Remove the bridge</td><td>Quovy workspace admin</td><td>Every key refused at once.</td></tr>
+      <tr><td>Rotate key, stop now</td><td>Quovy workspace admin</td><td>The old key stops at once; offline until you run <code>rotate</code>.</td></tr>
+      <tr><td>Turn off private bridges, or change the IP allowlist</td><td>Quovy</td><td>Applies within 30 s, at the next keepalive check.</td></tr>
+    </tbody>
+  </table>
+  <p>There is no separate "stop the container app" switch. bridgectl has no command for it, and blocking outbound 443 cuts the bridge off as fast without changing the installation.</p>
+</section>
+
+<section class="s" id="health">
+  <h2>Health and the offline alert</h2>
+  <div class="two">
+    <div>
+      <h4>On your side</h4>
+      <ul>
+        <li>The bridge serves <code>/healthz</code> on port 8080 (<code>healthPort</code>). It returns 200 while connected to Quovy and for 5 minutes after a start or a lost connection, then 503.</li>
+        <li>Container Apps probes it every 30 s and restarts the container after 3 failures, about 6.5 minutes after the connection was lost.</li>
+        <li><code>bridgectl.py status</code> shows replicas, restart counts, the image, the key state and the last 20 log lines.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>On Quovy's side</h4>
+      <ul>
+        <li>Quovy marks the bridge offline 5 minutes after its last replica disconnects. It checks every 60 s.</li>
+        <li>It alerts the workspace's owners and admins in the app and by email, and again when a replica comes back.</li>
+        <li><strong>Settings &rarr; Private bridges</strong> shows each replica's version and allowlist, and "Update available" when a newer bridge has been released.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s flow" id="data">
+  <h2>Where your data goes</h2>
+  <p>Everything the bridge carries for an allowed address is relayed to Quovy's platform: the status, kept headers and body of each HTTP response, the rows of each SQL result, the bytes of each file, and the remote desktop stream (as ciphertext the bridge cannot read, decrypted in Quovy's agent sandbox). Quovy processes that data to run the agent that asked for it.</p>
+  <p>Of the bridge's configuration, Quovy holds the key's hash and what the bridge announces when it connects: its version and allowlist. Database credentials, upstream headers and file-share sign-ins never leave your subscription.</p>
+  <div class="callout">
+    <span class="label">Region, retention, subprocessors</span>
+    <p>Ask your Quovy contact where Quovy processes bridge traffic, how long relayed data and audit events are kept, and which subprocessors can see relayed data.</p>
+  </div>
+  <p>On your side, the bridge's log lines go to your Log Analytics workspace, kept 90 days by default. They include the full text of each SQL statement and each file path fetched.</p>
+</section>
+
+<section class="s" id="image">
+  <h2>The image: build, signing, verification</h2>
+  <ul>
+    <li><strong>Built once by Quovy, deployed by digest.</strong> You do not build anything. Each installer release pins one image digest, and the template refuses an image without one.</li>
+    <li><strong>Contents.</strong> The bridge's JavaScript in readable, unminified form, the Node.js runtime, and a third-party notices file. It runs as a non-root user. Images are built for amd64 and arm64 and scanned for vulnerabilities before release.</li>
+    <li><strong>Signed.</strong> Images are signed with Sigstore keyless signing by the build workflow, with a CycloneDX software bill of materials attached as an attestation. There is no signing key to obtain.</li>
+    <li><strong>Verified for you.</strong> <code>bridgectl.py install</code>, <code>import-image</code> and <code>upgrade</code> check the signature with <code>cosign</code> before changing anything. If <code>cosign</code> is not installed they download a pinned version and check its hash first. To check by hand, run the <code>cosign verify</code> command in <code>SECURITY.md</code>, which names the exact signing identity.</li>
+    <li><strong>Where it comes from.</strong> By default the bridge pulls from <code>quovybridge.azurecr.io</code>, which serves the release without signing in. If your tenant may not pull from outside, copy the image into your own registry with a pull token Quovy issues to you (see <a href="#install">Installing</a>).</li>
+  </ul>
+</section>
+
+<section class="s" id="controls">
+  <h2>Security controls</h2>
+  <table>
+    <thead><tr><th style="width:24%">Control</th><th>What holds</th></tr></thead>
+    <tbody>
+      <tr><td>Outbound only</td><td>No ingress, an internal Container Apps environment, no listening socket. One outbound WebSocket per replica to <code>bridge.quovy.com:443</code>; a remote desktop session adds a second outbound one.</td></tr>
+      <tr><td>Your allowlist</td><td>Set by you at install or with <code>bridgectl.py allow</code>; Quovy cannot change it. Same-origin comparison, whole-segment path prefixes, dot segments and encoded slashes refused, redirects never followed.</td></tr>
+      <tr><td>Bridge key</td><td>256 bits of secret, shown once. Quovy keeps only its SHA-256 hash, compares it in constant time and rechecks it every 30 s. Stored only in your Key Vault; never in deployment history; a redeploy never replays it.</td></tr>
+      <tr><td>Least-privilege identities</td><td>The bridge identity holds Key Vault Secrets User on its own vault, plus only what you grant. The optional release import identity can read its pull token and, only with automatic upgrades, update the bridge app's image; it cannot read the bridge key.</td></tr>
+      <tr><td>Credentials stay with you</td><td>Database credentials, upstream headers and file-share sign-ins are Key Vault secrets in your subscription, never plain environment values. The bridge adds them to requests; Quovy never receives them. Secret reads come back sealed to the caller.</td></tr>
+      <tr><td>Key Vault posture</td><td>Azure RBAC, soft delete 7 days. Public endpoint on by default, gated by RBAC; the private endpoint option turns public access off. Purge protection is optional.</td></tr>
+      <tr><td>Read-only SQL</td><td>A read verb first, no file writes, a read-only transaction. The database user's grants are the boundary.</td></tr>
+      <tr><td>Remote desktop is ciphertext</td><td>The bridge copies bytes; Remote Desktop's TLS runs end to end between Quovy's sandbox and the desktop.</td></tr>
+      <tr><td>Signed, digest-pinned images</td><td>Sigstore keyless signatures, checked by <code>bridgectl.py</code> before install, import and upgrade. Non-root, readable JavaScript.</td></tr>
+      <tr><td>Updates are yours</td><td>A new release changes nothing until you run <code>bridgectl.py upgrade</code>: a signature check, then one image change in your Activity Log. Automatic upgrades are off by default. Quovy cannot change the image. See <a href="#day2">Upgrades</a>.</td></tr>
+      <tr><td>File share Permission policy</td><td>Per-path access on each file-share integration, from No access to List, read and write, enforced by Quovy's tools; a path no row covers is refused. Azure Files policies can be tested and exported as JSON. See <a href="#shares">File shares</a>.</td></tr>
+      <tr><td>Health metrics only</td><td>The Datadog agent sends health metrics, not logs, traces or traffic, and only once a key arrives. You can turn it off.</td></tr>
+      <tr><td>Audit</td><td>Bridge log lines in your Log Analytics (SQL text, file paths, HTTP origin and status, remote desktop sessions, connections). Every change is an Azure Resource Manager operation in your Activity Log. Quovy audits remote desktop sessions and key rotations.</td></tr>
+      <tr><td>Clean removal</td><td><code>bridgectl.py uninstall</code> deletes the role assignments first, then every tagged resource, then purges the vault.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout danger">
+    <span class="label">What the controls do not cover</span>
+    <ul>
+      <li><strong>Read-only depends on what you grant.</strong> An allowlisted HTTPS address receives any <code>POST</code> or <code>DELETE</code> Quovy sends, with the credential you configured. Allowlisting <code>graph.microsoft.com</code> hands Quovy a Graph token with every permission the bridge identity holds.</li>
+      <li><strong>The Permission policy is enforced by Quovy, not in your network.</strong> The bridge enforces your allowlist; the Azure role or SMB account you grant is the outer limit.</li>
+      <li><strong>Everything relayed reaches Quovy:</strong> HTTP bodies, SQL rows, file bytes and the remote desktop stream.</li>
+      <li><strong>No egress filtering.</strong> The template creates no network security group or firewall rule. Restricting outbound traffic is yours.</li>
+      <li><strong>Single region, single zone.</strong> Losing that zone or region loses the bridge until it is redeployed elsewhere.</li>
+      <li><strong>Key Vault public endpoint by default,</strong> gated by RBAC, unless you choose the private endpoint.</li>
+      <li><strong>Logs are not tamper-evident.</strong> Anyone with write access to the workspace can change them.</li>
+      <li><strong>A private certificate authority</strong> you supply is stored as a Container Apps secret. It is a public chain, not a key, but it shows in the app's secret list.</li>
+    </ul>
+  </div>
+  <p>Report a vulnerability in the installer or the bridge to <strong>security@quovy.com</strong>, not in a public issue. Quovy acknowledges reports within 5 business days. Independent of this document, ask your Quovy contact for the current security assessment summary.</p>
+</section>
+</div>
+
+<!-- Part 2 -->
+<div class="divider" id="part2">
+  <div class="inner">
+    <div class="label">Part 2</div>
+    <h2>Install</h2>
+    <p>Check the network, create the bridge in Quovy, store the wizard with <code style="background:none;color:inherit;font-size:0.8em">bridgectl</code>, and run it.</p>
+  </div>
+</div>
+
+<div class="sheet">
+<section class="s" id="before">
+  <h2>Before you start</h2>
+  <p class="lede">Most failed installs trace back to one of these. Work through them before step 1.</p>
+  <h3>Network</h3>
+  <ul>
+    <li>A <strong>free /27</strong> in the virtual network where your internal systems live, for example <code>10.0.250.0/27</code>. The template creates the subnet, so it must not exist yet. The bridge runs in the network's region. Plan one bridge per resource group, and give bridges that share a network distinct name prefixes.</li>
+    <li>That subnet must reach every address you will allow: the API hosts, the MySQL servers, the Windows desktops on port 3389. Check network security groups and route tables on the way.</li>
+    <li>If outbound traffic goes through a <strong>proxy</strong>, note its address. If a firewall <strong>decrypts TLS</strong>, export its certificate authority chain (PEM). Both go in the wizard's Advanced step.</li>
+    <li>If your firewall or the Quovy workspace IP allowlist needs <strong>one fixed outbound address</strong>, plan to tick the fixed outbound IP option. Without it the bridge leaves from Azure-owned addresses that change without notice.</li>
+  </ul>
+  <h3>Outbound HTTPS (443) from the bridge subnet</h3>
+  <table class="small">
+    <thead><tr><th style="width:38%">Destination</th><th style="width:34%">Why</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td><code>bridge.quovy.com</code></td><td>The Quovy connection</td><td>Always</td></tr>
+      <tr><td><code>quovybridge.azurecr.io</code> and <code>*.blob.core.windows.net</code> (East US 2)</td><td>The bridge and agent images, and their layers</td><td>Unless you use your own registry</td></tr>
+      <tr><td>Your registry's login server and data endpoints</td><td>Your copy of the images</td><td>With your own registry</td></tr>
+      <tr><td><code>login.microsoftonline.com</code></td><td>Managed identity tokens</td><td>Always</td></tr>
+      <tr><td><code>&lt;vault&gt;.vault.azure.net</code></td><td>The bridge key and other secrets</td><td>Always (private endpoint if you choose it)</td></tr>
+      <tr><td>Azure Monitor</td><td>Logs to your workspace</td><td>Always</td></tr>
+      <tr><td><code>mcr.microsoft.com</code>, <code>*.data.mcr.microsoft.com</code></td><td>Container Apps system containers</td><td>Always</td></tr>
+      <tr><td>Datadog intake for the site (<code>*.datadoghq.com</code>)</td><td>Health metrics</td><td>When the agent is on</td></tr>
+      <tr><td><code>tuf-repo-cdn.sigstore.dev</code></td><td>Signature check trust root</td><td>From where you run <code>bridgectl.py</code>, not the subnet</td></tr>
+    </tbody>
+  </table>
+  <p>In a network security group of your own, these service tags cover the Azure destinations on TCP 443: <code>AzureContainerRegistry.EastUS2</code>, <code>Storage.EastUS2</code>, <code>AzureActiveDirectory</code>, <code>AzureKeyVault</code>, <code>AzureMonitor</code>, <code>MicrosoftContainerRegistry</code> and <code>AzureFrontDoor.FirstParty</code>. The addresses of <code>bridge.quovy.com</code> change, so allow it by name on a firewall. Do not deny Azure DNS (<code>168.63.129.16</code>).</p>
+  <div class="keep">
+  <h3>Roles for the person installing</h3>
+  <ul>
+    <li><strong>Owner</strong> on the bridge's resource group, or <strong>Contributor</strong> plus <strong>Role Based Access Control Administrator</strong> (the template assigns a Key Vault role). Contributor also covers the Template Spec <code>bridgectl.py install</code> creates.</li>
+    <li><strong>Network Contributor</strong> on the existing virtual network: the bridge subnet is created there.</li>
+    <li>With your own registry: the right to create role assignments on it, and Contributor on it for the image import.</li>
+  </ul>
+  </div>
+  <h3>Subscription settings</h3>
+  <ul>
+    <li>Register the resource providers once per subscription:</li>
+  </ul>
+<pre><code>for ns in Microsoft.App Microsoft.OperationalInsights Microsoft.KeyVault \
+          Microsoft.ManagedIdentity Microsoft.Network; do
+  az provider register --namespace "$ns" --wait
+done</code></pre>
+  <ul>
+    <li>Check <strong>Azure Policy</strong>. The template creates a Key Vault with public network access and without purge protection by default. A <code>Deny</code> on <em style="font-style:normal">"Key Vault should disable public network access"</em>, <em style="font-style:normal">"should have firewall enabled"</em>, <em style="font-style:normal">"should use private link"</em> or <em style="font-style:normal">"should have deletion protection enabled"</em> stops the install. Tick the matching option (Key Vault private endpoint, purge protection) or get an exemption for the resource group.</li>
+    <li>With your own registry and the hourly release import: register <code>Microsoft.ContainerInstance</code> and <code>Microsoft.Storage</code>, and check no policy denies a storage account with shared key access or a container instance in the group.</li>
+  </ul>
+  <h3>Where you run the tools</h3>
+  <p>Azure Cloud Shell or a workstation with Python 3.12 or newer and the Azure CLI, signed in with <code>az login</code> to the subscription you deploy into. In Cloud Shell, mount storage first: without it a session timeout loses the unpacked zip.</p>
+  <p><code>status</code> reads the bridge's log lines from your Log Analytics workspace with the <code>log-analytics</code> Azure CLI extension, which a new Cloud Shell does not have. Add it once:</p>
+<pre><code>az extension add --name log-analytics</code></pre>
+</section>
+
+<section class="s" id="install">
+  <h2>Installing</h2>
+  <p class="lede">Five steps, in this order. The bridge connects when the wizard's deployment finishes.</p>
+  <figure>
+    <span class="fig-label">Figure 8 &middot; The install flow</span>
+    <svg viewBox="0 0 672 590" role="img" aria-label="Install flow. Step 0, before you start. Step 1 in Quovy: a workspace admin creates the bridge and copies the key, shown once. Step 2: get the zip and its sha256 file, check the hash, unpack. Step 3: create the resource group and run bridgectl install, which runs the pre-flight, checks the signature and stores the wizard as a Template Spec; either the default direct pull from quovybridge.azurecr.io or your own registry imported with Quovy's pull token. Step 4: run the wizard in the portal and paste the key. Step 5: verify in Quovy and with bridgectl status.">
+      <rect class="zc" x="4" y="4" width="460" height="582" rx="10"/>
+      <rect class="zqr" x="476" y="4" width="192" height="582" rx="10"/>
+      <text class="z" x="20" y="26">YOU, IN AZURE</text>
+      <text class="z zq" x="492" y="26">QUOVY</text>
+      <rect class="n" x="20" y="40" width="424" height="52" rx="6"/>
+      <text class="t" x="34" y="61">0  Before you start</text><text class="s" x="34" y="78">a free /27, outbound 443, roles, providers registered, Azure Policy checked</text>
+      <rect class="nq" x="492" y="104" width="160" height="70" rx="6"/>
+      <text class="t" x="504" y="124">1  Create the bridge</text><text class="s" x="504" y="140">Settings &#8594; Private bridges</text><text class="s" x="504" y="155">copy the key, shown once</text>
+      <path class="ln" d="M232 92 V182" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="186" width="424" height="52" rx="6"/>
+      <text class="t" x="34" y="207">2  Get the zip and its .sha256</text><text class="s" x="34" y="224">check the hash, then unpack</text>
+      <path class="ln" d="M232 238 V258" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="262" width="424" height="64" rx="6"/>
+      <text class="t" x="34" y="283">3  Create the resource group, run bridgectl.py install</text><text class="s" x="34" y="300">pre-flight, image signature check, wizard stored as a Template Spec</text><text class="s" x="34" y="315">needs Contributor on the group</text>
+      <path class="ln" d="M150 326 L122 352" marker-end="url(#a)"/>
+      <path class="ln" d="M314 326 L342 352" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="356" width="204" height="66" rx="6"/>
+      <text class="t" x="32" y="376">Default: direct pull</text><text class="s" x="32" y="392">from quovybridge.azurecr.io,</text><text class="s" x="32" y="407">no registry needed</text>
+      <rect class="opt" x="240" y="356" width="204" height="66" rx="6"/>
+      <text class="t" x="252" y="376">Or: your own registry</text><text class="s" x="252" y="392">install --registry imports it</text><text class="s" x="252" y="407">with Quovy's pull token</text>
+      <path class="ln" d="M122 422 L150 446" marker-end="url(#a)"/>
+      <path class="ln" d="M342 422 L314 446" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="450" width="424" height="52" rx="6"/>
+      <text class="t" x="34" y="471">4  Run the wizard in the Azure portal</text><text class="s" x="34" y="488">pick the resource group, paste the key, list the addresses; Create</text>
+      <path class="ln" d="M572 174 V476 H447" marker-end="url(#a)"/>
+      <text class="lab labq" x="580" y="300" style="font-weight:500">the key</text>
+      <text class="s labq lab" x="580" y="314">pasted in step 4</text>
+      <path class="ln" d="M232 502 V522" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="526" width="424" height="48" rx="6"/>
+      <text class="t" x="34" y="546">5  Verify</text><text class="s" x="34" y="562">bridgectl.py status; Test connection on an integration</text>
+      <rect class="nq" x="492" y="526" width="160" height="48" rx="6"/>
+      <text class="t" x="504" y="546">Shows Connected</text><text class="s" x="504" y="562">within about a minute</text>
+      <path class="ln" d="M447 550 H489" marker-start="url(#a)" marker-end="url(#a)" style="stroke-dasharray:3 3"/>
+    </svg>
+    <figcaption><b>Your own registry is the only branch.</b> Everything else is the same path. Create in step 4 takes 10 to 20 minutes.</figcaption>
+  </figure>
+
+  <h3>1. Create the bridge in Quovy</h3>
+  <p>A workspace admin opens <strong>Settings &rarr; Private bridges</strong> and creates the bridge. Quovy shows the key once; it starts with <code>qbr_</code>. If someone else runs step 4, hand the key over through your approved secret manager, never by email or chat.</p>
+
+  <div class="keep">
+  <h3>2. Get the release zip and check it</h3>
+  <p>When the bridge is added in step 1, Quovy's <strong>Settings &rarr; Private bridges &rarr; Add bridge</strong> page shows the Azure install steps under the key, with where to download <code>quovy-private-bridge-v{{installer}}.zip</code> and its <code>.sha256</code>. If you cannot reach that download, ask your Quovy contact for both files. Check the hash and unpack:</p>
+<pre><code># Linux without shasum: sha256sum -c in place of shasum -a 256 -c
+shasum -a 256 -c quovy-private-bridge-v{{installer}}.zip.sha256 &amp;&amp;
+  unzip quovy-private-bridge-v{{installer}}.zip &amp;&amp; cd quovy-private-bridge-v{{installer}}</code></pre>
+  <p>If you can reach the installer's GitHub repository, a clone at tag <code>v{{installer}}</code> works the same way.</p>
+  </div>
+
+  <h3>3. Create the resource group and store the wizard</h3>
+<pre><code>az group create --name &lt;resource group&gt; --location &lt;region of your network&gt;
+python3 bridgectl.py install</code></pre>
+  <p><code>install</code> asks for the resource group and the virtual network, picks the first free /27 (or takes <code>--subnet</code>), and runs the pre-flight: providers, the subnet, the region, a <code>what-if</code> of the template, a soft-deleted vault from an earlier install, and your right to create the Template Spec. It prints the fix under each failed line and stops. It then verifies the image signature, stores the wizard as the Template Spec <code>quovy-private-bridge</code> in the group (an Azure resource that holds a template and its portal form), and prints the wizard's link.</p>
+  <div class="callout">
+    <span class="label">Your own registry</span>
+    <p>Add <code>--registry &lt;your registry name&gt;</code>. <code>install</code> asks for Quovy's pull token at a hidden prompt, imports the release's image and its signature into your registry, and verifies the copy. The template grants the bridge identity <strong>AcrPull on the whole registry</strong>, so prefer a registry that holds only the bridge image. The hourly release import job exists only if you also give the pull token in the wizard (Advanced) or later with <code>bridgectl.py redeploy --pull-token</code>.</p>
+  </div>
+
+  <h3>4. Run the wizard</h3>
+  <ol>
+    <li>Open the link <code>install</code> printed, signed in to the Azure portal (or <strong>Template specs &rarr; quovy-private-bridge &rarr; Deploy</strong>).</li>
+    <li><strong>Basics:</strong> your subscription and the resource group from step 3. The link does not preselect the group; pick it from the list. Paste the bridge key (masked). Leave <strong>Replicas</strong> at 2.</li>
+    <li>Tick <strong>Show advanced settings</strong> only if you need a proxy, a private certificate authority, a fixed outbound IP, the Key Vault private endpoint, purge protection, or the pull token. The Advanced step appears only when it is ticked.</li>
+    <li><strong>Network:</strong> already filled in with the network and /27 that <code>install</code> chose and checked. Leave them.</li>
+    <li><strong>What the bridge may reach:</strong> one row per allowed address. The grey value in the first row is a placeholder.</li>
+    <li><strong>Review + create</strong>, then <strong>Create</strong>. Expect 10 to 20 minutes. Neither the review page nor the deployment history shows the key.</li>
+  </ol>
+  <p>If the deployment fails partway (a policy denial on the Key Vault is the usual cause), fix the cause and run the wizard again with the same answers; the template reuses what exists. If you abandon the install instead, delete the subnet it created in your network by hand.</p>
+
+  <h3>5. Verify</h3>
+<pre><code>./bridgectl.py status -g &lt;resource group&gt;</code></pre>
+  <ul>
+    <li>Expect <code>State running on the stored key with 2 replica(s)</code>, replicas <code>Running</code> with steady restart counts, and <code>bridge.connected</code> in the log lines. Log lines need the <code>log-analytics</code> Azure CLI extension and can take a few minutes.</li>
+    <li>In Quovy, <strong>Settings &rarr; Private bridges</strong> shows the bridge connected, usually within a minute, with its replicas and allowed addresses.</li>
+    <li>Run <strong>Test connection</strong> on an integration that uses the bridge.</li>
+  </ul>
+</section>
+
+<section class="s" id="creates">
+  <h2>What the template creates</h2>
+  <p class="lede">Everything is tagged <code>workload=quovy-private-bridge</code> and named from the name prefix (default <code>quovy-bridge</code>). No build step and no registry are needed for the default path.</p>
+  <figure>
+    <span class="fig-label">Figure 9 &middot; Resources</span>
+    <svg viewBox="0 0 672 440" role="img" aria-label="Resources. In the bridge resource group: a Container Apps environment, internal, holding the container app with the bridge and Datadog agent containers; the bridge's managed identity with Key Vault Secrets User on the Key Vault; the Key Vault; a Log Analytics workspace. Optional and dashed: the release import job, a NAT gateway and public IP, a Key Vault private endpoint and DNS zone. In your virtual network: the bridge subnet, a free /27 delegated to Container Apps, and an optional vault subnet.">
+      <rect class="zc" x="4" y="4" width="664" height="306" rx="10"/>
+      <text class="z" x="20" y="26">BRIDGE RESOURCE GROUP</text>
+      <rect class="n" x="20" y="40" width="296" height="256" rx="8" style="fill:var(--subtle)"/>
+      <text class="t" x="34" y="60">Container Apps environment</text><text class="s" x="34" y="75">internal, pay per use, no zone redundancy</text>
+      <rect class="nd" x="34" y="90" width="268" height="62" rx="6"/>
+      <text class="t w" x="46" y="111">Container app</text><text class="ws" x="46" y="127">bridge container: 0.25 CPU, 0.5 GiB,</text><text class="ws" x="46" y="141">2 replicas, no ingress, liveness probe</text>
+      <rect class="n" x="34" y="162" width="268" height="44" rx="6"/>
+      <text class="t" x="46" y="181">Datadog agent container</text><text class="s" x="46" y="196">same app; sends nothing until a key arrives</text>
+      <text class="s" x="34" y="232">Each replica holds one outbound</text><text class="s" x="34" y="246">WebSocket to bridge.quovy.com.</text>
+      <rect class="n" x="336" y="40" width="152" height="46" rx="6"/><text class="t" x="348" y="59">Managed identity</text><text class="s" x="348" y="75">the bridge's</text>
+      <path class="ln" d="M412 86 V114" marker-end="url(#a)"/><text class="s lab labz" x="418" y="104">reads its secrets</text>
+      <rect class="n" x="336" y="118" width="152" height="74" rx="6"/><text class="t" x="348" y="137">Key Vault</text><text class="s" x="348" y="153">bridge key, secrets</text><text class="s" x="348" y="167">RBAC, Standard</text><text class="s" x="348" y="181">soft delete 7 days</text>
+      <rect class="n" x="336" y="206" width="152" height="90" rx="6"/><text class="t" x="348" y="225">Log Analytics</text><text class="s" x="348" y="241">the app's logs, through</text><text class="s" x="348" y="255">a diagnostic setting</text><text class="s" x="348" y="269">90 days by default</text>
+      <rect class="opt" x="504" y="40" width="150" height="76" rx="6"/><text class="t" x="516" y="59">Release import job</text><text class="s" x="516" y="75">hourly, copies each new</text><text class="s" x="516" y="89">release into your registry</text><text class="s" x="516" y="103">only with a pull token</text>
+      <rect class="opt" x="504" y="128" width="150" height="76" rx="6"/><text class="t" x="516" y="147">NAT gateway</text><text class="s" x="516" y="163">and public IP: one</text><text class="s" x="516" y="177">fixed outbound address</text><text class="s" x="516" y="191">fixed outbound IP option</text>
+      <rect class="opt" x="504" y="216" width="150" height="80" rx="6"/><text class="t" x="516" y="235">Vault private</text><text class="t" x="516" y="250">endpoint, DNS zone</text><text class="s" x="516" y="266">closes the vault's</text><text class="s" x="516" y="280">public endpoint</text>
+      <rect class="zc" x="4" y="322" width="664" height="114" rx="10"/>
+      <text class="z" x="20" y="344">YOUR VIRTUAL NETWORK</text>
+      <path class="ln" d="M250 296 V354" marker-end="url(#a)"/><text class="s lab labz" x="258" y="316">injected into</text>
+      <rect class="n" x="20" y="358" width="296" height="62" rx="6"/><text class="t" x="34" y="380">Bridge subnet</text><text class="s" x="34" y="396">a free /27, delegated to Container Apps</text><text class="s" x="34" y="410">default 10.0.250.0/27</text>
+      <path class="ln" d="M579 296 V354" marker-end="url(#a)" style="stroke-dasharray:3 3"/>
+      <rect class="opt" x="504" y="358" width="150" height="62" rx="6"/><text class="t" x="516" y="380">Vault subnet</text><text class="s" x="516" y="396">a /28, default</text><text class="s" x="516" y="410">10.0.250.32/28</text>
+    </svg>
+    <figcaption><b>Solid: always created. Dashed: only when you turn the option on.</b> With an existing network, the subnets are created in its resource group; otherwise the template creates the network. The environment also owns an <code>ME_</code> resource group that Azure manages: do not delete it by hand.</figcaption>
+  </figure>
+  <h3>Role assignments</h3>
+  <table class="small">
+    <thead><tr><th style="width:34%">Role</th><th style="width:28%">Scope</th><th>Holder</th></tr></thead>
+    <tbody>
+      <tr><td>Key Vault Secrets User</td><td>The bridge's Key Vault</td><td>Bridge identity</td></tr>
+      <tr><td>AcrPull</td><td>Your whole registry</td><td>Bridge identity, only with your own registry</td></tr>
+      <tr><td>Key Vault Secrets User, Secrets Officer</td><td>The pull-token secret; the import-state secret</td><td>Import identity, only with a pull token</td></tr>
+      <tr><td>Container Registry Data Importer and Data Reader</td><td>Your registry</td><td>Import identity, only with a pull token</td></tr>
+      <tr><td>Container Apps Contributor</td><td>The bridge app only</td><td>Import identity, only with automatic upgrades on</td></tr>
+    </tbody>
+  </table>
+</section>
+</div>
+
+<!-- Part 3 -->
+<div class="divider" id="part3">
+  <div class="inner">
+    <div class="label">Part 3</div>
+    <h2>Run</h2>
+    <p>Day-to-day changes go through bridgectl, never back through the wizard.</p>
+  </div>
+</div>
+
+<div class="sheet">
+<section class="s" id="day2">
+  <h2>Day-to-day commands</h2>
+  <p class="lede">Run <code>bridgectl.py</code> from the unpacked zip. It keeps no local state: it finds the installation by its tags. Use it for every change; a second run of the wizard asks for the key again and writes it as a new version.</p>
+  <table class="cmd">
+    <thead><tr><th style="width:34%">Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>status</code></td><td>Parked or running, replicas and restart counts, image, key state, health probe, release import, last 20 log lines.</td></tr>
+      <tr><td><code>logs --since 1h</code></td><td>Raw log lines from the running replica, or from Log Analytics when none runs.</td></tr>
+      <tr><td><code>list</code></td><td>What is installed, and whether a key is stored.</td></tr>
+      <tr><td><code>allow list</code> / <code>add</code> / <code>remove</code></td><td>Show or change the allowlist. Each change restarts the bridge, which ends open remote desktop sessions. For a few minutes afterwards <code>status</code> shows only log lines from before the restart, because Log Analytics takes that long to receive the new ones; <code>logs --since 10m</code> reads the running replica directly.</td></tr>
+      <tr><td><code>rotate</code></td><td>Store a key rotated in Quovy (hidden prompt). The bridge restarts on it.</td></tr>
+      <tr><td><code>set-key</code></td><td>Store the key for a bridge deployed without one, and start it. <code>--reuse</code> re-attaches the stored key.</td></tr>
+      <tr><td><code>upgrade</code></td><td>Move to a newer release's image digest, after checking its signature; run it from the new release's zip (see <a href="#day2">Upgrades</a>). <code>--version X.Y.Z</code> picks one.</td></tr>
+      <tr><td><code>redeploy</code></td><td>Re-run the template with the installation's current settings, after a <code>what-if</code> and a typed <code>yes</code>. Flags: <code>--health-port</code>, <code>--datadog-agent on|off</code>, <code>--pull-token</code>, <code>--auto-upgrade on|off</code>. Never replays the key.</td></tr>
+      <tr><td><code>set-database-credentials mysql://host</code></td><td>Hidden prompts for a MySQL user's sign-in, stored in the bridge's Key Vault. <code>--remove</code> drops one.</td></tr>
+      <tr><td><code>smb-login smb://server --user ... --secret kv://...</code></td><td>The account the bridge signs in to a Windows file server with. NTLM only.</td></tr>
+      <tr><td><code>store-login --vault --secret</code></td><td>Writes a desktop sign-in to a Key Vault of yours at a hidden prompt, and grants the bridge that one secret.</td></tr>
+      <tr><td><code>grant-secret --vault --secret</code></td><td>Key Vault Secrets User for the bridge on one secret (<code>--all-secrets</code>: the whole vault, with a warning).</td></tr>
+      <tr><td><code>grant-storage --account --share</code></td><td>Lets the bridge read an Azure file share (<code>--write</code> to write). Read the caution in <a href="#shares">section 16</a> first.</td></tr>
+      <tr><td><code>set-pull-token</code></td><td>Store a new pull token from Quovy for the release import job. <code>status</code> warns 7 days before expiry.</td></tr>
+      <tr><td><code>import-image</code></td><td>Your own registry only: copy a release's image into it, with its signature.</td></tr>
+      <tr><td><code>set-datadog-key</code></td><td>Use your own Datadog API key instead of Quovy's (<code>--site</code>, <code>--remove</code>).</td></tr>
+      <tr><td><code>preflight</code></td><td>The install pre-flight on its own.</td></tr>
+      <tr><td><code>uninstall</code></td><td>Delete everything the template created, after you type the resource group name.</td></tr>
+    </tbody>
+  </table>
+  <h3>Database access</h3>
+  <p>Create a MySQL user that can only read, and require TLS:</p>
+<pre><code>CREATE USER 'quovy_bridge'@'%' IDENTIFIED BY '&lt;secret&gt;' REQUIRE SSL;
+GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
+<pre><code>./bridgectl.py set-database-credentials mysql://db.internal.example.com
+./bridgectl.py allow add mysql://db.internal.example.com:3306/claims</code></pre>
+  <p>In Quovy, choose "held by the bridge" for the integration's credentials. <code>status</code> lists the servers it holds credentials for, never the values.</p>
+  <h3>Upgrades</h3>
+  <p><code>upgrade</code> needs the release list, <code>releases.json</code>. Get the new release's zip the same way as in <a href="#install">step 2</a>, unpack it, and run <code>upgrade</code> from it:</p>
+<pre><code>./bridgectl.py upgrade --releases-file releases.json</code></pre>
+  <p>Without <code>--releases-file</code>, <code>upgrade</code> fetches the list from the installer's GitHub repository, which stops with a 404 while that repository is not public. The <code>releases.json</code> in the zip you installed from lists only releases up to that one, so it can only confirm the bridge is current (<code>The bridge already runs this digest</code>).</p>
+  <p>A bridge that pulls from Quovy's registry needs no import. With your own registry, the release import job copies each new release in hourly (or run <code>import-image</code>), then <code>upgrade</code>. With <strong>automatic upgrades</strong> on, the import job moves the bridge onto each new release itself.</p>
+  <h3>Updates are yours to apply</h3>
+  <p>New bridge versions are not installed automatically. The image is pinned by digest, and nothing changes until someone with write access to the bridge's resource group runs <code>./bridgectl.py upgrade</code>. It checks the release's signature, then changes the image in one update, which appears as an Azure Resource Manager operation in your Activity Log. Quovy cannot change the image, the replica count or the allowlist; its dashboard only shows "Update available".</p>
+  <p>One opt-in exception. With your own registry and a pull token, the hourly import job copies each signed release into your registry but does not move the bridge. Only <strong>automatic upgrades</strong> (off by default) let the job change the bridge's image, the same single change <code>upgrade</code> makes. Leave them off where a person must approve each change.</p>
+  <figure>
+    <span class="fig-label">Figure 10 &middot; A release reaching your bridge</span>
+    <svg viewBox="0 0 672 380" role="img" aria-label="Update flow. 1, in Quovy: a release is published, signed and pinned by digest. 2: you review its release notes, digest, signing identity and SBOM. 3: your change process approves it; nothing has changed in Azure yet. Meanwhile Quovy shows Update available and cannot change the image. 4: someone with write access runs bridgectl.py upgrade, which checks the signature and makes one image change. 5: the bridge restarts on the new digest, ending open remote desktop sessions, logged in your Activity Log.">
+      <rect class="zc" x="4" y="4" width="420" height="372" rx="10"/>
+      <rect class="zqr" x="436" y="4" width="232" height="372" rx="10"/>
+      <text class="z" x="20" y="26">YOU, IN AZURE</text>
+      <text class="z zq" x="452" y="26">QUOVY</text>
+      <rect class="nq" x="452" y="40" width="200" height="70" rx="6"/>
+      <text class="t" x="464" y="61">1  A release is published</text><text class="s" x="464" y="78">signed, pinned by digest</text><text class="s" x="464" y="93">release notes on GitHub</text>
+      <path class="ln" d="M452 75 H411" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="40" width="388" height="70" rx="6"/>
+      <text class="t" x="34" y="61">2  You review the release</text><text class="s" x="34" y="78">release notes: bridge version, image digest,</text><text class="s" x="34" y="93">signing identity, software bill of materials</text>
+      <path class="ln" d="M214 110 V127" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="130" width="388" height="52" rx="6"/>
+      <text class="t" x="34" y="151">3  Your change process approves it</text><text class="s" x="34" y="168">nothing has changed in Azure yet</text>
+      <path class="ln" d="M552 110 V127" marker-end="url(#a)"/>
+      <rect class="nq" x="452" y="130" width="200" height="70" rx="6"/>
+      <text class="t" x="464" y="151">Shows "Update available"</text><text class="s" x="464" y="168">in Settings &#8594; Private bridges</text><text class="s" x="464" y="183">Quovy cannot change the image</text>
+      <path class="ln" d="M214 182 V211" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="214" width="388" height="66" rx="6"/>
+      <text class="t" x="34" y="235">4  Someone with write access applies it</text><text class="c" x="34" y="252">./bridgectl.py upgrade [--version X.Y.Z]</text><text class="s" x="34" y="268">checks the signature, then one image change</text>
+      <path class="ln" d="M214 280 V309" marker-end="url(#a)"/>
+      <rect class="n" x="20" y="312" width="388" height="52" rx="6"/>
+      <text class="t" x="34" y="333">5  The bridge restarts on the new digest</text><text class="s" x="34" y="350">open remote desktop sessions end; in your Activity Log</text>
+    </svg>
+    <figcaption><b>Nothing moves between steps 1 and 4 without you.</b> The one exception is automatic upgrades, which you turn on.</figcaption>
+  </figure>
+  <p>What a change ticket needs:</p>
+  <ul>
+    <li><strong>What changes.</strong> The image digest of the bridge container, and of the Datadog agent container when your installation has one and the release pins a newer agent. Nothing else: the allowlist, the key, the replica count, secrets and the network stay as they are.</li>
+    <li><strong>Effect.</strong> The bridge restarts, which ends open remote desktop sessions. Requests resume when it reconnects.</li>
+    <li><strong>Pin or roll back.</strong> <code>./bridgectl.py upgrade --version X.Y.Z</code> moves to any release the release list names, older or newer; without <code>--version</code> it takes the newest. It refuses a bridge older than 0.7.0 while the health probe is on.</li>
+    <li><strong>Release evidence.</strong> Each installer release's GitHub release notes list the bridge version, the image digest, the signing identity and the software bill of materials (CycloneDX). <code>releases.json</code> in the zip carries the same digest.</li>
+    <li><strong>Staying on an older version.</strong> The bridge keeps working. A feature that needs a newer bridge refuses that request and says to update the bridge.</li>
+  </ul>
+</section>
+
+<section class="s" id="shares">
+  <h2>File shares and their limits</h2>
+  <div class="callout warn">
+    <span class="label">Azure Files roles are account-wide</span>
+    <p><code>grant-storage --share</code> assigns <strong>Storage File Data Privileged Reader</strong> on the storage account, the only role Azure accepts for reading files over REST with a managed identity. It bypasses NTFS permissions, so the bridge can read every file in every share of the account. <code>--write</code> assigns <strong>Storage File Data Privileged Contributor</strong>: read, write and delete everything in the account.</p>
+    <p>Use a storage account that holds only the shares Quovy should see. Which paths Quovy reads and writes is limited by the bridge allowlist and the integration's Permission policy (below), not by Azure.</p>
+  </div>
+  <ul>
+    <li>Allow the share (<code>https://&lt;account&gt;.file.core.windows.net/claims</code>), not the bare account: the account alone lets the bridge list and read every share. <code>allow list</code> marks both cases, and <code>allow add</code> refuses a share the account already covers unless <code>--yes</code>.</li>
+    <li>Windows file servers (<code>smb://</code>) need bridge 0.10.0 or later. Store the account's secret with <code>store-login</code>, name it with <code>smb-login</code>, then <code>allow add smb://server/share</code>. Never allow the account's own secret as a <code>kv://</code> entry; the bridge refuses to start.</li>
+    <li>SMB sign-in is NTLM only; Kerberos is not supported.</li>
+    <li>A storage account in another virtual network: <code>tools/connect_targets.py</code> in the zip gives the bridge a private endpoint to it instead of peering.</li>
+  </ul>
+  <h3>Three limits on a share</h3>
+  <figure>
+    <span class="fig-label">Figure 11 &middot; Who limits what on a file share</span>
+    <svg viewBox="0 0 672 250" role="img" aria-label="Three nested limits on a file share, outermost first. 1: the Azure role or SMB account you grant, enforced by Azure or the file server. 2: the bridge allowlist, a share and path prefix, enforced by the bridge in your network. 3: the Permission policy, per path No access, List, List and read, or List, read and write, enforced by Quovy's tools in Quovy.">
+      <rect class="zc" x="4" y="4" width="664" height="242" rx="10"/>
+      <text class="t" x="20" y="28">1  The Azure role or SMB account you grant</text><text class="s" x="20" y="44">account-wide for Azure Files</text>
+      <text class="z e" x="652" y="28">ENFORCED BY AZURE OR THE FILE SERVER</text>
+      <rect class="n" x="24" y="60" width="624" height="178" rx="8"/>
+      <text class="t" x="40" y="82">2  The bridge allowlist</text><text class="s" x="40" y="98">the share and path prefix you list, checked on every request</text>
+      <text class="z e" x="632" y="82">ENFORCED BY THE BRIDGE, IN YOUR NETWORK</text>
+      <rect class="nq" x="44" y="116" width="584" height="110" rx="6"/>
+      <text class="t" x="60" y="138">3  The Permission policy</text>
+      <text class="z zq e" x="612" y="138">ENFORCED BY QUOVY'S TOOLS, IN QUOVY</text>
+      <text class="s" x="60" y="156">per path: No access, List, List and read, or List, read and write</text>
+      <text class="s" x="60" y="172">the deepest row covering a path decides; a path no row covers is refused</text>
+      <text class="s" x="60" y="188">a workspace admin or owner edits it in Quovy</text>
+      <text class="s" x="60" y="204">Azure Files: test it and export it as JSON</text>
+    </svg>
+    <figcaption><b>A request must pass all three.</b> You enforce the first two; Quovy enforces the third, and you can inspect and export it.</figcaption>
+  </figure>
+  <p>The <strong>Permission policy</strong> is a table of share paths on the integration's page in Quovy. Each row sets one of No access, List, List and read, or List, read and write. A new integration starts with one row, the whole share at List and read. The deepest row that covers a path decides, and a path no row covers is refused. A workspace admin or owner edits rows in place.</p>
+  <ul>
+    <li><strong>Run default tests</strong> (Azure Files) tries each row's folder and a folder outside every row, plus a subfolder, a look-alike name, a <code>..</code> climb and wildcards, and write, overwrite and delete probes where a row allows writing.</li>
+    <li>A workspace admin or owner can download the policy, with who last changed each row and when, and the last test run, with each path tried, what was expected and what happened, as JSON for your records.</li>
+    <li>Windows file shares (<code>smb://</code>) have the same table with List or List and read only, since the bridge never writes over SMB. Tests and the JSON export cover Azure Files only.</li>
+  </ul>
+  <div class="callout">
+    <span class="label">A Quovy-side control</span>
+    <p>Quovy enforces the Permission policy in its own tools, not in your network. The bridge enforces only your allowlist. Keep the Azure role and the allowlist as narrow as the share needs, so they hold on their own.</p>
+  </div>
+</section>
+
+<section class="s flow" id="datadog">
+  <h2>Datadog health metrics</h2>
+  <p>The installer adds a Datadog agent container beside the bridge. It sends nothing until Quovy sends a key over the bridge's connection.</p>
+  <div class="two">
+    <div>
+      <h4>What it sends</h4>
+      <ul>
+        <li>Health-check metrics from <code>/healthz</code> every 15 s, the agent's own health, and host metadata (the host name is the vault's name).</li>
+        <li>Tags: environment, deployment model, component, workspace and bridge.</li>
+        <li>To the Datadog intake for the site (<code>datadoghq.com</code> by default).</li>
+      </ul>
+    </div>
+    <div>
+      <h4>What it does not send</h4>
+      <ul>
+        <li>No logs, traces, process lists, service discovery, orchestrator data, telemetry or remote configuration.</li>
+        <li>No request or response data.</li>
+        <li>The key sits in a memory-only volume readable by the agent alone.</li>
+      </ul>
+    </div>
+  </div>
+<pre><code>./bridgectl.py redeploy --datadog-agent off    # remove the agent
+./bridgectl.py set-datadog-key                 # send to your own Datadog organisation instead</code></pre>
+</section>
+
+<section class="s" id="trouble">
+  <h2>Troubleshooting</h2>
+  <p class="lede">Start with <code>./bridgectl.py status -g &lt;resource group&gt;</code> and <code>./bridgectl.py logs --since 1h</code>. Each refusal in the log says what to do.</p>
+  <table>
+    <thead><tr><th style="width:30%">Symptom</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>Running in Azure, not connected in Quovy</td><td><code>bridge.socket.error</code>: the subnet cannot reach <code>bridge.quovy.com:443</code> (firewall, route table, proxy). <code>bridge.tls.untrusted</code>: something on the path presents a certificate the bridge does not trust, usually TLS inspection; exempt <code>bridge.quovy.com</code> or give the bridge your CA chain in the wizard's Advanced step. <code>bridge.refused</code>: Quovy turned the bridge away; the line gives the reason.</td></tr>
+      <tr><td>Refused: key replaced or revoked</td><td>Rotate the key in Quovy (or get the current one) and run <code>./bridgectl.py rotate</code>.</td></tr>
+      <tr><td>Refused: private bridges not enabled</td><td>Ask Quovy to enable them for the workspace.</td></tr>
+      <tr><td>Refused: too many attempts</td><td>Wait 15 minutes, then check the stored key matches the one in Quovy.</td></tr>
+      <tr><td>Replicas keep restarting</td><td>The health probe restarts a bridge that has been away from Quovy for about 6.5 minutes. Fix the connection first; <code>status</code> shows restart counts.</td></tr>
+      <tr><td><code>bridge.disconnected</code> with code 1006, then <code>bridge.connected</code> about a second later</td><td>Expected a few times an hour, often on both replicas at once: the connection closed without a reason and the bridge redialled. Requests in flight follow <a href="#requests">Retries and read-only</a>. Look further only if the bridge stays disconnected.</td></tr>
+      <tr><td><code>upgrade</code> stops with a 404 from GitHub</td><td>Run it from the new release's zip with <code>--releases-file releases.json</code> (see <a href="#day2">Upgrades</a>).</td></tr>
+      <tr><td>An address is refused</td><td><code>allow list</code> shows each entry and marks ones another entry already covers. Add it with <code>allow add</code>; the bridge restarts.</td></tr>
+      <tr><td>Quovy asks you to update the bridge</td><td>A feature needs a newer bridge. Run <code>./bridgectl.py upgrade</code>.</td></tr>
+      <tr><td>A remote desktop will not open</td><td>The desktop must be on the allowlist as <code>rdp://host[:port]</code>, and the subnet must reach it on that port. Look for <code>bridge.tunnel.opened</code> and <code>bridge.tunnel.closed</code> in the logs.</td></tr>
+      <tr><td>Azure Files or <code>kv://</code> answers 403</td><td>Run <code>grant-storage</code> or <code>grant-secret</code>. Role assignments take a few minutes; to the bridge, a missing secret and a missing grant both look like 403.</td></tr>
+      <tr><td>Small files work, large ones fail</td><td>The bridge sends large files by HTTPS POST to <code>bridge.quovy.com</code>. Check that your proxy or firewall allows that upload.</td></tr>
+      <tr><td>The deployment failed partway</td><td>Usually an Azure Policy denial on the Key Vault. Fix it and run the wizard again with the same answers.</td></tr>
+      <tr><td><code>status</code> shows no log lines</td><td>Install the extension: <code>az extension add --name log-analytics</code> (see <a href="#before">Before you start</a>). Lines can take a few minutes to appear.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="s" id="remove">
+  <h2>Removing the bridge</h2>
+  <ol>
+    <li><strong>Remove the bridge in Quovy first</strong> (Settings &rarr; Private bridges). Quovy blocks removal while integrations still depend on it.</li>
+    <li>Run <code>./bridgectl.py uninstall</code> and type the resource group name to confirm. It refuses while other apps run in the bridge's environment. It deletes the role assignments the bridge's identities hold first (a grant outlives its identity), then the resources in dependency order, then the bridge and vault subnets.</li>
+    <li>It then purges the Key Vault, so a reinstall can reuse the name. Purging needs <code>Microsoft.KeyVault/locations/deletedVaults/purge/action</code> on the subscription (Contributor or Owner there); without it, <code>uninstall</code> prints the command for someone who has it. With purge protection on, nobody can purge it: the vault stays recoverable for 7 days.</li>
+    <li>If a delete fails, <code>uninstall</code> names what it already deleted. Re-run <code>./bridgectl.py uninstall -g &lt;resource group&gt;</code>.</li>
+  </ol>
+  <ul>
+    <li><code>uninstall</code> leaves the Template Spec in place for a reinstall, and the module deployment history entries. Deleting the resource group removes both.</li>
+    <li>With your own registry, check no role assignment for the bridge remains on it: <code>az role assignment list --scope &lt;registry id&gt; --output table</code>. One left behind shows "Identity not found".</li>
+    <li>Do not delete the <code>ME_</code> resource group by hand; Azure removes it with the environment.</li>
+  </ul>
+  <p style="margin-top:18pt;color:var(--muted-foreground);font-size:8.5pt">This guide describes installer {{installer}} (bridge {{bridge}}, Datadog agent {{agent}}). For anything it does not cover, the <code>README.md</code>, <code>CHECKLIST.md</code> and <code>SECURITY.md</code> in that release's zip are the reference.</p>
+</section>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/Quovy/private-bridge-azure/blob/main/SECURITY.md#what-quovy-receives-where-it-is-processed-retention-contact
+    about: Email security@quovy.com instead of opening a public issue.

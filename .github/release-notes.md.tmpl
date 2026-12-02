@@ -1,0 +1,60 @@
+# Quovy Private Bridge installer {{TAG}}
+
+Installer version {{VERSION}} deploys bridge **{{BRIDGE_VERSION}}**.
+
+## Image
+
+| | |
+|---|---|
+| Digest | `{{DIGEST}}` |
+| Image (Quovy's registry, anonymous pull) | `{{IMAGE}}` |
+| Signing identity | `{{SIGNING_IDENTITY}}` |
+| Signature | tag `{{SIGNATURE_TAG}}`, next to the digest |
+| SBOM (CycloneDX) | attestation tag `{{SBOM_ATTACHMENT}}`, next to the digest |
+
+`infra/main.parameters.json` in the zip pins this digest. Verify the signature before importing or deploying:
+
+```bash
+cosign verify {{IMAGE}} \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity '{{SIGNING_IDENTITY}}'
+```
+
+Quovy's registry serves the image and its signature without signing in. `bridgectl.py install`, `import-image` and `upgrade` run this check themselves: they fetch a sha256-checked `cosign` when it is missing, and sign it in to your own registry (`--registry`) with your Azure identity. `--skip-signature` skips the check and prints that the image was not verified.
+
+Download the SBOM from the attestation:
+
+```bash
+cosign download attestation {{IMAGE}} | jq -r .payload | base64 -d
+```
+
+## Datadog agent
+
+| | |
+|---|---|
+| Version | {{AGENT_VERSION}} |
+| Image (Quovy's registry, anonymous pull) | `{{AGENT_IMAGE}}` |
+| Mirrored from | `{{AGENT_SOURCE}}` (linux/amd64) |
+
+Datadog publishes no signature for the agent image, so there is nothing to `cosign verify`. The mirror keeps Datadog's digest; check that it is still the linux/amd64 manifest Datadog serves for this version:
+
+```bash
+docker buildx imagetools inspect --raw gcr.io/datadoghq/agent:{{AGENT_VERSION}} \
+  | jq -r '.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest'
+```
+
+## Release import job
+
+| | |
+|---|---|
+| Image (Quovy's registry) | `{{IMPORT_IMAGE}}` |
+
+With a pull token, the deployment imports this image beside the bridge and runs it hourly as `<baseName>-import`. Quovy signs it from its own workflow; the job verifies each release against the bridge signing identity above, which is built into the image.
+
+## Install
+
+Download `{{ZIP}}` and `{{ZIP}}.sha256`, check the hash, unpack, and follow `CHECKLIST.md` in the zip. `bridgectl.py install` verifies the image and stores the wizard with this digest. With your own registry, `install --registry <your registry name>` or `bridgectl.py import-image --digest {{DIGEST}}` copies the image there with the pull token Quovy issued.
+
+## Upgrading from an earlier release
+
+Run `./bridgectl.py upgrade` from this zip: it verifies the digest above and moves the bridge onto it. A bridge with its own registry needs the digest there first, from the release import job or `bridgectl.py import-image`. To redeploy `infra/main.json` by hand instead, pass the new `containerImage` **and `keyStored=true`**. A redeploy with the default `keyStored=false` re-parks a running bridge (see `CHECKLIST.md`, Maintenance).
