@@ -75,10 +75,15 @@ logs), and Microsoft Entra when an allowed address is configured with an identit
 scope. The Datadog agent beside it reaches Datadog's intake once Quovy sends a key
 (see [Health metrics sent to Datadog](#health-metrics-sent-to-datadog)).
 
-**Nothing listens inbound.** The container app has no ingress, the Container Apps
-environment is internal, and the bridge opens no listening socket. A remote desktop
-session adds a second *outbound* WebSocket from the bridge to Quovy; nothing is opened
-towards the bridge.
+**No ingress.** The container app has no ingress and the Container Apps environment is
+internal. The only listener is the `/healthz` probe port (`healthPort`, default `8080`),
+which serves nothing else and is used by the Container Apps liveness probe. Every request
+from Quovy is a frame on the WebSocket the bridge opened (`http_request`,
+`query_request`, `fetch_request`, `tunnel_request`, `secret_read_request`). For a remote
+desktop, Quovy sends `tunnel_request`; the bridge checks the address against the
+allowlist, opens TCP to the desktop, then opens a second *outbound* WebSocket to
+`bridge.quovy.com:443` at the `tunnelPath` named in that request. Quovy never opens a
+connection towards the bridge, so no feature needs an inbound firewall rule.
 
 **The allowlist is enforced inside your network.** `BRIDGE_ALLOWED_ORIGINS` is set by
 the template from the addresses you give it, and the bridge refuses any address that

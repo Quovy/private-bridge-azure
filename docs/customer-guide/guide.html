@@ -273,14 +273,14 @@ svg .mno { fill: var(--destructive); }
   <h2>What the bridge is</h2>
   <p class="lede">The bridge is a small container app that runs in your Azure network. It opens one outbound WebSocket to <code>bridge.quovy.com</code> on port 443 and keeps it open. Quovy sends requests down that connection; the bridge carries out the ones your allowlist permits and sends back the result.</p>
   <ul>
-    <li><strong>Nothing listens inbound.</strong> The container app has no ingress, its Container Apps environment is internal, and the bridge opens no listening socket.</li>
+    <li><strong>No ingress.</strong> The container app has no ingress and its Container Apps environment is internal. The only port the bridge listens on is the <code>/healthz</code> probe port (8080), which serves nothing else; the Container Apps liveness probe uses it. Quovy never opens a connection toward the bridge.</li>
     <li><strong>You own the allowlist.</strong> You set it at install and change it with <code>bridgectl.py allow</code>. The bridge refuses any address not on it, whatever Quovy asks. Quovy cannot change it.</li>
     <li><strong>Each replica is independent.</strong> The installer runs 2 replicas by default. Each holds its own connection, and Quovy spreads requests across them.</li>
     <li><strong>Its other traffic stays in Azure.</strong> It reads its key from Key Vault at start, pulls its image from a container registry, and ships logs to your Log Analytics workspace.</li>
   </ul>
   <figure>
     <span class="fig-label">Figure 1 &middot; The overall picture</span>
-    <svg viewBox="0 0 672 330" role="img" aria-label="Your Azure network holds the bridge, its Key Vault and the systems on the allowlist. The bridge dials out over a WebSocket on port 443 to Quovy. Addresses not on the allowlist are refused.">
+    <svg viewBox="0 0 672 330" role="img" aria-label="Your Azure network holds the bridge, its Key Vault and the systems on the allowlist. The bridge opens the WebSocket, outbound on port 443 to Quovy; Quovy opens nothing toward it. Addresses not on the allowlist are refused.">
       <rect class="zc" x="4" y="4" width="440" height="322" rx="10"/>
       <rect class="zqr" x="484" y="4" width="184" height="322" rx="10"/>
       <text class="z" x="20" y="26">YOUR AZURE NETWORK</text>
@@ -311,9 +311,9 @@ svg .mno { fill: var(--destructive); }
       <rect class="nq" x="500" y="138" width="152" height="72" rx="8"/>
       <text class="t m" x="576" y="167">Quovy platform</text><text class="s m" x="576" y="184">bridge.quovy.com</text>
       <path class="ln" d="M428 174 H497" marker-end="url(#a)" style="stroke-width:1.8"/>
-      <text class="lab m" x="462" y="165" style="font-weight:500">WebSocket, 443</text>
-      <text class="lab m s" x="462" y="190">outbound</text>
-      <text class="s m" x="364" y="236">No ingress.</text><text class="s m" x="364" y="250">Nothing listens.</text>
+      <text class="lab m" x="462" y="165" style="font-weight:500">WebSocket</text>
+      <text class="lab m s" x="462" y="190">opened by</text><text class="lab m s" x="462" y="203">the bridge,</text><text class="lab m s" x="462" y="216">outbound 443</text>
+      <text class="s m" x="364" y="236">No ingress.</text><text class="s m" x="364" y="250">Only a health port.</text>
       <text class="s m" x="576" y="236">Never opens a</text><text class="s m" x="576" y="250">connection inward.</text>
     </svg>
     <figcaption><b>The bridge dials out and reaches only what your allowlist names.</b> A request for any other address is refused inside your network, before anything is sent.</figcaption>
@@ -325,7 +325,7 @@ svg .mno { fill: var(--destructive); }
   <p class="lede">The bridge signs in with its bridge key, a secret Quovy issues once per bridge. Quovy keeps only a SHA-256 hash of the key and compares it in constant time.</p>
   <figure>
     <span class="fig-label">Figure 2 &middot; Connecting and staying connected</span>
-    <svg viewBox="0 0 672 440" role="img" aria-label="Sequence: the bridge opens an outbound HTTPS connection on port 443 to bridge.quovy.com, sends its key and asks to keep the connection open as a WebSocket; Quovy checks the key, the workspace IP allowlist and that private bridges are on; within 10 seconds the bridge introduces itself with its version, what it can reach and its allowlist; Quovy accepts and can send requests; every 30 seconds Quovy runs a keepalive check, rechecking the key and workspace rules, and the bridge answers; no answer for 75 seconds closes the connection; a refusal closes it with a reason.">
+    <svg viewBox="0 0 672 440" role="img" aria-label="Sequence: the bridge opens an outbound HTTPS connection on port 443 to bridge.quovy.com, the only connection between them, sends its key and asks to keep the connection open as a WebSocket; Quovy checks the key, the workspace IP allowlist and that private bridges are on; within 10 seconds the bridge introduces itself with its version, what it can reach and its allowlist; Quovy accepts and can send requests; every 30 seconds Quovy pings on that connection and rechecks the key and workspace rules, and the bridge answers; either side drops a connection silent for 75 seconds, and the bridge redials after 1 second, doubling to 30 seconds; a refusal closes it with a reason.">
       <rect class="zc" x="4" y="4" width="330" height="432" rx="10"/>
       <rect class="zqr" x="338" y="4" width="330" height="432" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
@@ -335,12 +335,15 @@ svg .mno { fill: var(--destructive); }
       <line class="life" x1="110" y1="72" x2="110" y2="424"/>
       <line class="life" x1="560" y1="72" x2="560" y2="424"/>
       <path class="ln" d="M110 104 H557" marker-end="url(#a)"/>
-      <text class="lab m" x="335" y="97" style="font-weight:500">1  Opens an outbound HTTPS connection, port 443</text>
+      <text class="lab m" x="335" y="97" style="font-weight:500">1  Opened by the bridge, outbound 443: HTTPS to bridge.quovy.com</text>
       <text class="lab m s" x="335" y="119">sends the bridge key and asks to keep the connection open as a WebSocket</text>
       <rect class="n" x="440" y="130" width="220" height="56" rx="6"/>
       <text class="s" x="452" y="147"><tspan class="t" style="font-size:11px;fill:var(--foreground)">2</tspan>  Checks the key's hash,</text>
       <text class="s" x="466" y="161">the workspace IP allowlist, and</text>
       <text class="s" x="466" y="175">that private bridges are on</text>
+      <rect class="frame" x="14" y="196" width="644" height="232" rx="8" style="stroke-dasharray:6 3"/>
+      <rect x="452" y="189" width="200" height="16" rx="4" style="fill:var(--quovy-subtle);stroke:var(--ring)"/>
+      <text class="s m" x="552" y="201" style="fill:var(--foreground)">on the WebSocket the bridge opened</text>
       <path class="ln" d="M110 214 H557" marker-end="url(#a)"/>
       <text class="lab m" x="335" y="207" style="font-weight:500">3  Introduces itself, within 10 s</text>
       <text class="lab m s" x="335" y="229">its version, what it can reach, and its allowlist</text>
@@ -350,10 +353,10 @@ svg .mno { fill: var(--destructive); }
       <rect x="24" y="276" width="78" height="18" rx="4" style="fill:var(--muted);stroke:var(--ring)"/>
       <text class="s m" x="63" y="289" style="fill:var(--foreground)">every 30 s</text>
       <path class="ln" d="M560 314 H113" marker-end="url(#a)"/>
-      <text class="lab m" x="335" y="307" style="font-weight:500">5  Keepalive check: Quovy rechecks the key and the workspace rules</text>
+      <text class="lab m" x="335" y="307" style="font-weight:500">5  Ping: Quovy also rechecks the key and the workspace rules</text>
       <path class="ln" d="M110 340 H557" marker-end="url(#a)"/>
       <text class="lab m" x="335" y="334" style="font-weight:500">The bridge answers, so Quovy knows it is still there</text>
-      <text class="s m" x="336" y="368">No answer for 75 s: Quovy closes the connection. The bridge reconnects on its own.</text>
+      <text class="s m" x="336" y="368">Silent for 75 s: either side drops it. The bridge redials after 1 s, doubling to 30 s.</text>
       <path class="lno" d="M560 398 H113" marker-end="url(#no)"/>
       <text class="lab m not" x="335" y="391" style="font-weight:500">Refused: the connection closes with a reason the bridge logs</text>
       <text class="lab m s" x="335" y="414">key revoked, private bridges off, or 50 failed keys in 15 min</text>
@@ -370,7 +373,7 @@ svg .mno { fill: var(--destructive); }
 
 <section class="s" id="requests">
   <h2>What Quovy can ask for</h2>
-  <p class="lede">Quovy can send the bridge five kinds of request, and nothing else. Each names an address, and the bridge checks it against the allowlist before doing anything.</p>
+  <p class="lede">Quovy can send the bridge five kinds of request, and nothing else. Each is a frame on the WebSocket the bridge opened (<code>http_request</code>, <code>query_request</code>, <code>fetch_request</code>, <code>tunnel_request</code>, <code>secret_read_request</code>). Each names an address, and the bridge checks it against the allowlist before doing anything.</p>
   <table>
     <thead><tr><th style="width:17%">Request</th><th style="width:29%">Allowlist entry</th><th>What the bridge does, and its limits</th></tr></thead>
     <tbody>
@@ -405,7 +408,7 @@ svg .mno { fill: var(--destructive); }
   </div>
   <figure>
     <span class="fig-label">Figure 3 &middot; One call, end to end</span>
-    <svg viewBox="0 0 672 330" role="img" aria-label="Sequence: Quovy sends a request over the open WebSocket; the bridge checks the address against the allowlist and adds credentials from your Key Vault; the bridge calls the allowed system; the response returns to the bridge; the bridge replies to Quovy. A request for an address not on the allowlist is refused and nothing is sent.">
+    <svg viewBox="0 0 672 330" role="img" aria-label="Sequence: over the WebSocket the bridge opened, outbound on port 443, Quovy sends a request frame; the bridge checks the address against the allowlist and adds credentials from your Key Vault; the bridge calls the allowed system; the response returns to the bridge; the bridge replies to Quovy. A request for an address not on the allowlist is refused and nothing is sent.">
       <rect class="zc" x="4" y="4" width="416" height="322" rx="10"/>
       <rect class="zqr" x="424" y="4" width="244" height="322" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
@@ -413,11 +416,13 @@ svg .mno { fill: var(--destructive); }
       <rect class="n" x="20" y="38" width="130" height="34" rx="6"/><text class="t m" x="85" y="60">Allowed system</text>
       <rect class="nd" x="230" y="38" width="130" height="34" rx="6"/><text class="t m w" x="295" y="60">Bridge</text>
       <rect class="nq" x="490" y="38" width="150" height="34" rx="6"/><text class="t m" x="565" y="60">Quovy agent</text>
+      <path class="ln" d="M360 55 H487" marker-end="url(#a)" style="stroke-width:1.8"/>
+      <text class="s m" x="424" y="48">opened by the bridge</text><text class="s m" x="424" y="69">outbound 443</text>
       <line class="life" x1="85" y1="72" x2="85" y2="316"/>
       <line class="life" x1="295" y1="72" x2="295" y2="316"/>
       <line class="life" x1="565" y1="72" x2="565" y2="316"/>
       <path class="ln" d="M565 100 H298" marker-end="url(#a)"/>
-      <text class="lab m" x="431" y="93" style="font-weight:500">1  Sends a request on the open WebSocket</text>
+      <text class="lab m" x="431" y="93" style="font-weight:500">1  Sends a request frame on that WebSocket</text>
       <text class="lab m s" x="431" y="115">for example a SQL query</text>
       <rect class="n" x="196" y="128" width="198" height="58" rx="6"/>
       <text class="s" x="208" y="145"><tspan class="t" style="font-size:11px;fill:var(--foreground)">2</tspan>  Address on the allowlist?</text>
@@ -429,7 +434,7 @@ svg .mno { fill: var(--destructive); }
       <path class="ln" d="M85 250 H292" marker-end="url(#a)"/>
       <text class="lab" x="97" y="244" style="font-weight:500">4  The answer</text>
       <path class="ln" d="M295 272 H562" marker-end="url(#a)"/>
-      <text class="lab m" x="428" y="266" style="font-weight:500">5  Sends the result back</text>
+      <text class="lab m" x="428" y="266" style="font-weight:500">5  Sends the result back on it</text>
       <path class="lno" d="M295 304 H562" marker-end="url(#no)"/>
       <text class="lab m not" x="428" y="298" style="font-weight:500">or: not on the allowlist, refused, nothing sent</text>
     </svg>
@@ -448,17 +453,19 @@ svg .mno { fill: var(--destructive); }
   <p class="lede">A file fetch streams the file through the bridge. Quovy's request says how the bytes come back: in 1 MiB chunks on the WebSocket, or streamed by HTTPS straight to Quovy storage through <code>bridge.quovy.com</code>.</p>
   <figure>
     <span class="fig-label">Figure 4 &middot; The large-file download path</span>
-    <svg viewBox="0 0 672 290" role="img" aria-label="Quovy asks the bridge for a file over the WebSocket. The bridge reads it from an allowed file source and either returns it in 1 MiB chunks on the WebSocket or streams it by HTTPS POST to bridge.quovy.com, signed in with the bridge key, into Quovy storage.">
+    <svg viewBox="0 0 672 290" role="img" aria-label="The bridge has opened a WebSocket, outbound on port 443, to Quovy; Quovy asks for a file with a frame on it. The bridge reads it from an allowed file source and either returns it in 1 MiB chunks on the WebSocket or streams it by HTTPS POST to bridge.quovy.com, signed in with the bridge key, into Quovy storage.">
       <rect class="zc" x="4" y="4" width="430" height="282" rx="10"/>
       <rect class="zqr" x="438" y="4" width="230" height="282" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
       <text class="z zq" x="454" y="26">QUOVY</text>
       <rect class="n" x="20" y="118" width="150" height="56" rx="6"/><text class="t m" x="95" y="142">File source</text><text class="s m" x="95" y="158">Azure Files, HTTPS, SMB</text>
       <rect class="nd" x="250" y="118" width="130" height="56" rx="8"/><text class="t m w" x="315" y="150">Bridge</text>
-      <rect class="nq" x="476" y="44" width="176" height="56" rx="6"/><text class="t m" x="564" y="68">Quovy</text><text class="s m" x="564" y="84">over the open WebSocket</text>
+      <rect class="nq" x="476" y="44" width="176" height="56" rx="6"/><text class="t m" x="564" y="68">Quovy</text><text class="s m" x="564" y="84">on the bridge's WebSocket</text>
       <rect class="nq" x="476" y="196" width="176" height="56" rx="6"/><text class="t m" x="564" y="220">Quovy storage</text><text class="s m" x="564" y="236">via bridge.quovy.com</text>
-      <path class="ln" d="M476 64 L384 124" marker-end="url(#a)"/>
-      <text class="lab e" x="426" y="78" style="font-weight:500">1  Asks for a file</text>
+      <path class="ln" d="M384 124 L473 66" marker-end="url(#a)" style="stroke-width:1.8"/>
+      <text class="lab e" x="426" y="52" style="font-weight:500">WebSocket opened by the bridge,</text>
+      <text class="lab e s" x="426" y="66">outbound 443</text>
+      <text class="lab e" x="426" y="82" style="font-weight:500">1  Quovy asks for a file on it</text>
       <path class="ln" d="M170 146 H246" marker-end="url(#a)"/>
       <text class="lab m" x="208" y="138" style="font-weight:500">2  Reads it</text>
       <text class="lab m s" x="208" y="161">as a stream</text>
@@ -480,30 +487,33 @@ svg .mno { fill: var(--destructive); }
   <p class="lede">An agent can work on a Windows desktop in your network over the Remote Desktop protocol. The bridge carries the session but cannot read it.</p>
   <figure>
     <span class="fig-label">Figure 5 &middot; The remote desktop path</span>
-    <svg viewBox="0 0 672 270" role="img" aria-label="Quovy asks the bridge over its existing WebSocket to open a tunnel. The bridge checks the rdp allowlist entry, opens TCP to the Windows desktop on port 3389, and dials a second outbound WebSocket to Quovy. Remote Desktop's own TLS runs end to end between Quovy's agent sandbox and the desktop; the bridge copies ciphertext.">
+    <svg viewBox="0 0 672 270" role="img" aria-label="Two connections, both opened by the bridge, outbound on port 443. On the WebSocket the bridge already holds, Quovy sends a tunnel_request frame. The bridge checks the rdp allowlist entry, opens TCP to the Windows desktop on port 3389, and opens a second outbound WebSocket to Quovy at the path named in the request. Remote Desktop's own TLS runs end to end between Quovy's agent sandbox and the desktop; the bridge copies ciphertext.">
       <rect class="zc" x="4" y="4" width="420" height="262" rx="10"/>
       <rect class="zqr" x="428" y="4" width="240" height="262" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
       <text class="z zq" x="444" y="26">QUOVY</text>
-      <path class="lok" d="M85 74 H558" style="stroke-width:2.5"/>
-      <path class="lok" d="M85 74 V146 M558 74 V172" style="stroke-dasharray:3 3"/>
+      <path class="lok" d="M85 74 H576" style="stroke-width:2.5"/>
+      <path class="lok" d="M85 74 V146 M576 74 V172" style="stroke-dasharray:3 3"/>
       <text class="lab m okt" x="322" y="64" style="font-weight:600">4  Remote Desktop's TLS, end to end: the bridge copies ciphertext</text>
       <rect class="n" x="20" y="150" width="130" height="56" rx="6"/><text class="t m" x="85" y="174">Windows desktop</text><text class="s m" x="85" y="190">port 3389</text>
       <rect class="nd" x="228" y="150" width="120" height="56" rx="8"/><text class="t m w" x="288" y="182">Bridge</text>
-      <rect class="nq" x="470" y="110" width="176" height="128" rx="8"/><text class="t m" x="558" y="130">Quovy</text>
-      <rect class="n" x="486" y="176" width="144" height="48" rx="6"/><text class="t m" x="558" y="196">Agent sandbox</text><text class="s m" x="558" y="212">RDP client</text>
+      <rect class="nq" x="500" y="110" width="152" height="128" rx="8"/><text class="t m" x="576" y="130">Quovy</text>
+      <rect class="n" x="512" y="176" width="128" height="48" rx="6"/><text class="t m" x="576" y="196">Agent sandbox</text><text class="s m" x="576" y="212">RDP client</text>
       <path class="ln" d="M150 178 H225" marker-start="url(#a)" marker-end="url(#a)"/>
       <text class="lab m" x="188" y="170" style="font-weight:500">2  Connects</text>
-      <path class="ln" d="M470 160 H351" marker-end="url(#a)"/>
-      <text class="lab m" x="410" y="152" style="font-weight:500">1  Asks for a session</text>
-      <path class="ln" d="M348 194 H483" marker-end="url(#a)" style="stroke-width:1.8"/>
-      <text class="lab m" x="410" y="212" style="font-weight:500">3  Opens a second</text>
-      <text class="lab m s" x="410" y="226">WebSocket, port 443</text>
+      <path class="ln" d="M351 160 H497" marker-end="url(#a)" style="stroke-width:1.8"/>
+      <text class="lab m s" x="424" y="118">WebSocket opened by</text>
+      <text class="lab m s" x="424" y="131">the bridge, outbound 443</text>
+      <text class="lab m" x="424" y="152" style="font-weight:500">1  tunnel_request on it</text>
+      <path class="ln" d="M348 194 H509" marker-end="url(#a)" style="stroke-width:1.8"/>
+      <text class="lab m" x="424" y="212" style="font-weight:500">3  Second WebSocket,</text>
+      <text class="lab m s" x="424" y="226">opened by the bridge, 443</text>
       <text class="s" x="20" y="234">On the allowlist as rdp://host[:port].</text><text class="s" x="20" y="250">Nothing is opened toward your network.</text>
     </svg>
-    <figcaption><b>The bridge opens a second outbound connection for each session.</b> Remote Desktop's own encryption runs between Quovy's agent sandbox and your desktop.</figcaption>
+    <figcaption><b>Both connections are opened by the bridge: the one it always holds, and a second for each session.</b> Remote Desktop's own encryption runs between Quovy's agent sandbox and your desktop.</figcaption>
   </figure>
   <ul>
+    <li><strong>Every connection starts at the bridge.</strong> Quovy sends a <code>tunnel_request</code> frame on the WebSocket the bridge already holds. The bridge checks the address against the allowlist, opens TCP to the desktop, then opens a second outbound WebSocket to <code>bridge.quovy.com:443</code> at the <code>tunnelPath</code> named in that request. Quovy never opens a connection toward the bridge, so no feature needs an inbound firewall rule.</li>
     <li>Quovy records each remote desktop session in its audit log, shown on the bridge's Activity tab.</li>
     <li>Changing the allowlist restarts the bridge, which ends any open session.</li>
     <li>The Windows sign-in an agent uses is stored in Quovy's vault in this release. <code>bridgectl.py store-login</code> can already put one in a Key Vault of yours; see <a href="#day2">Day-to-day commands</a>.</li>
@@ -609,6 +619,13 @@ svg .mno { fill: var(--destructive); }
       </ul>
     </div>
   </div>
+  <h3>Keep-alive and reconnects</h3>
+  <ul>
+    <li>Quovy pings each bridge WebSocket every 30 s and rechecks the key and the workspace rules on the same tick. Each side drops a connection that has been silent for 75 s. A remote desktop session's second WebSocket is pinged and dropped the same way.</li>
+    <li>After a drop, the bridge redials after 1 s, doubling after each failed attempt up to 30 s, plus up to 20% random jitter. It goes back to 1 s once Quovy has accepted a connection.</li>
+    <li>When a replica stops (a restart, a new revision, scaling in), the bridge tells Quovy it is draining and closes once its requests in flight finish, or after 25 s.</li>
+    <li><strong>Firewalls and proxies.</strong> The connection is one long-lived TLS connection to <code>bridge.quovy.com:443</code> that may carry nothing but a ping every 30 s. An idle timeout shorter than about 30 s cuts it between pings and the bridge keeps reconnecting; allow it more than 75 s.</li>
+  </ul>
 </section>
 
 <section class="s flow" id="data">
@@ -638,7 +655,7 @@ svg .mno { fill: var(--destructive); }
   <table>
     <thead><tr><th style="width:24%">Control</th><th>What holds</th></tr></thead>
     <tbody>
-      <tr><td>Outbound only</td><td>No ingress, an internal Container Apps environment, no listening socket. One outbound WebSocket per replica to <code>bridge.quovy.com:443</code>; a remote desktop session adds a second outbound one.</td></tr>
+      <tr><td>Outbound only</td><td>No ingress and an internal Container Apps environment. The only listener is the <code>/healthz</code> probe port, which serves nothing else and is used by the Container Apps probe. One outbound WebSocket per replica to <code>bridge.quovy.com:443</code>; a remote desktop session adds a second outbound one.</td></tr>
       <tr><td>Your allowlist</td><td>Set by you at install or with <code>bridgectl.py allow</code>; Quovy cannot change it. Same-origin comparison, whole-segment path prefixes, dot segments and encoded slashes refused, redirects never followed.</td></tr>
       <tr><td>Bridge key</td><td>256 bits of secret, shown once. Quovy keeps only its SHA-256 hash, compares it in constant time and rechecks it every 30 s. Stored only in your Key Vault; never in deployment history; a redeploy never replays it.</td></tr>
       <tr><td>Least-privilege identities</td><td>The bridge identity holds Key Vault Secrets User on its own vault, plus only what you grant. The optional release import identity can read its pull token and, only with automatic upgrades, update the bridge app's image; it cannot read the bridge key.</td></tr>
@@ -688,6 +705,7 @@ svg .mno { fill: var(--destructive); }
   <ul>
     <li>A <strong>free /27</strong> in the virtual network where your internal systems live, for example <code>10.0.250.0/27</code>. The template creates the subnet, so it must not exist yet. The bridge runs in the network's region. Plan one bridge per resource group, and give bridges that share a network distinct name prefixes.</li>
     <li>That subnet must reach every address you will allow: the API hosts, the MySQL servers, the Windows desktops on port 3389. Check network security groups and route tables on the way.</li>
+    <li><strong>Bridge in a DMZ or a separate subnet.</strong> The bridge starts every connection to your systems, so the firewall needs rules <em>from</em> the bridge subnet <em>to</em> each allowlisted address on its port: 443 (or the port of an HTTP API), 3306 for MySQL, 3389 for remote desktops, 445 for SMB file shares. Add DNS for those names. It needs no rule from your internal networks to the bridge subnet and none from the internet.</li>
     <li>If outbound traffic goes through a <strong>proxy</strong>, note its address. If a firewall <strong>decrypts TLS</strong>, export its certificate authority chain (PEM). Both go in the wizard's Advanced step.</li>
     <li>If your firewall or the Quovy workspace IP allowlist needs <strong>one fixed outbound address</strong>, plan to tick the fixed outbound IP option. Without it the bridge leaves from Azure-owned addresses that change without notice.</li>
   </ul>
@@ -763,15 +781,15 @@ done</code></pre>
       <path class="ln" d="M342 422 L314 446" marker-end="url(#a)"/>
       <rect class="n" x="20" y="450" width="424" height="52" rx="6"/>
       <text class="t" x="34" y="471">4  Run the wizard in the Azure portal</text><text class="s" x="34" y="488">pick the resource group, paste the key, list the addresses; Create</text>
-      <path class="ln" d="M572 174 V476 H447" marker-end="url(#a)"/>
-      <text class="lab labq" x="580" y="300" style="font-weight:500">the key</text>
+      <path class="ln" d="M572 174 V476 H447" marker-end="url(#a)" style="stroke-dasharray:5 3"/>
+      <text class="lab labq" x="580" y="300" style="font-weight:500">you copy the key</text>
       <text class="s labq lab" x="580" y="314">pasted in step 4</text>
       <path class="ln" d="M232 502 V522" marker-end="url(#a)"/>
       <rect class="n" x="20" y="526" width="424" height="48" rx="6"/>
       <text class="t" x="34" y="546">5  Verify</text><text class="s" x="34" y="562">bridgectl.py status; Test connection on an integration</text>
       <rect class="nq" x="492" y="526" width="160" height="48" rx="6"/>
       <text class="t" x="504" y="546">Shows Connected</text><text class="s" x="504" y="562">within about a minute</text>
-      <path class="ln" d="M447 550 H489" marker-start="url(#a)" marker-end="url(#a)" style="stroke-dasharray:3 3"/>
+      <path class="ln" d="M447 550 H489" style="stroke-dasharray:3 3"/>
     </svg>
     <figcaption><b>Your own registry is the only branch.</b> Everything else is the same path. Create in step 4 takes 10 to 20 minutes.</figcaption>
   </figure>
@@ -927,7 +945,7 @@ GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
       <text class="z zq" x="452" y="26">QUOVY</text>
       <rect class="nq" x="452" y="40" width="200" height="70" rx="6"/>
       <text class="t" x="464" y="61">1  A release is published</text><text class="s" x="464" y="78">signed, pinned by digest</text><text class="s" x="464" y="93">release notes on GitHub</text>
-      <path class="ln" d="M452 75 H411" marker-end="url(#a)"/>
+      <path class="ln" d="M452 75 H411" style="stroke-dasharray:3 3"/>
       <rect class="n" x="20" y="40" width="388" height="70" rx="6"/>
       <text class="t" x="34" y="61">2  You review the release</text><text class="s" x="34" y="78">release notes: bridge version, image digest,</text><text class="s" x="34" y="93">signing identity, software bill of materials</text>
       <path class="ln" d="M214 110 V127" marker-end="url(#a)"/>

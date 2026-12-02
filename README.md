@@ -3,8 +3,8 @@
 A Quovy Private Bridge is a small container that runs inside your own network and
 dials out to Quovy. It carries Quovy's requests to systems that accept no connection
 from the internet: internal HTTP APIs, read-only MySQL databases, Azure Files, and
-Windows machines that agents drive over Remote Desktop. Nothing listens inbound, and
-the bridge refuses any address that is not on the allowlist you give it.
+Windows machines that agents drive over Remote Desktop. It has no ingress, Quovy never
+opens a connection towards it, and the bridge refuses any address that is not on the allowlist you give it.
 
 This repository installs a bridge into your Azure subscription as an Azure Container
 App with no ingress, a user-assigned managed identity, and a Key Vault that holds the
