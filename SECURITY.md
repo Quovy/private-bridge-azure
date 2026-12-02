@@ -30,6 +30,7 @@ This is the complete list. Nothing else is created, changed or deleted.
 | `set-datadog-key` | `PUT` one secret, `quovy-bridge-datadog-api-key` | The new Key Vault | bridgectl.py |
 | `set-datadog-key` | Update the container app: add the `datadog-agent` container, the secret reference `datadog-api-key`, the plain secret `datadog-checks` (the agent's check, mounted as a file) and its volume, restate the existing secrets from `listSecrets`, write the five tags with `datadogApiKeyStored=true` (one new revision). `--remove` takes all of it out again and writes nothing to the vault | The container app | bridgectl.py |
 | `allow add`, `allow remove` | Update the container app: rewrite `BRIDGE_ALLOWED_ORIGINS` (one new revision) | The container app | bridgectl.py |
+| `identity-scope add`, `identity-scope remove` | Update the container app: rewrite `BRIDGE_AZURE_IDENTITY_SCOPES` (one new revision) | The container app | bridgectl.py |
 | `smb-login` | Update the container app: rewrite `BRIDGE_SMB_CREDENTIALS` (the account name and the `kv://` address of its password, never the password; one new revision) | The container app | bridgectl.py |
 | `upgrade` | `cosign verify` of the new digest first (`--skip-signature` skips it with a warning); then update the container app: change the image to the digest `releases.json` pins (one new revision) | The container app | bridgectl.py |
 | `grant-storage` | Assign `Storage Blob Data Reader` on one blob container, or `Storage File Data Privileged Reader` on a storage account (Azure takes no assignment on a single share), to the bridge identity. The privileged role is the only one Azure honours for file reads over REST with a managed identity; it is read-only but bypasses the shares' NTFS ACLs, so it reads every file in every share of the account. With `--write`, `Storage File Data Privileged Contributor` on the storage account instead: it can read, write and delete every file in every share of the account, whatever the NTFS ACLs say. Azure offers no narrower scope; the paths Quovy writes to are limited by the integration's path policy in Quovy, not by Azure | **Your existing storage account** | bridgectl.py |
@@ -37,8 +38,9 @@ This is the complete list. Nothing else is created, changed or deleted.
 | `store-login` | `PUT` one secret, the name you pass, as a new version through Azure Resource Manager (content type `Quovy private bridge desk login`, tag `workload=quovy-private-bridge`, which replaces any tags the secret had); then the `grant-secret --secret` assignment above on that secret | **Your existing Key Vault** | bridgectl.py |
 | `redeploy` | `az deployment group what-if`, then after a typed `yes` `az deployment group create` with the parameters of the last successful bridge deployment, except that `keyStored`, the allowlist and the image come from the running installation. Then `az tag update --operation Merge` puts back the tags you added that the deployment removed from the bridge's resources. With `--pull-token`, the token from a hidden prompt goes to the deployment as `pullToken`, through a parameters file in a private temporary directory deleted after the deployment | The resource group you chose | bridgectl.py |
 | `set-pull-token` | `PUT` the secrets `quovy-bridge-pull-token` (with its expiry) and `quovy-bridge-import-state` (`{}`); with a new token name, update the job's `PULL_TOKEN_NAME` | The new Key Vault, the release import job | bridgectl.py |
-| `uninstall` | After you type the resource group name: delete every resource tagged `workload=quovy-private-bridge` in it, and the bridge and vault subnets from your network. It refuses while other container apps run in the bridge environment, and keeps a template-created network that holds subnets of yours | The resource group you chose, and **your existing virtual network** | bridgectl.py |
-| `list`, `status`, `logs`, `allow list` | Nothing. Read-only queries of the container app, its replicas and the Log Analytics workspace; `status` also reads the role assignments on each `kv://` address's secret and vault | (nothing) | bridgectl.py |
+| `uninstall` | After you type the resource group name: delete every role assignment the bridge and import identities hold, wherever its scope; then every resource tagged `workload=quovy-private-bridge` in it, and the bridge and vault subnets from your network; then purge the soft-deleted Key Vault unless it has purge protection. It refuses while other container apps run in the bridge environment, and keeps a template-created network that holds subnets of yours | The resource group you chose, **your existing virtual network**, and the scopes of those role assignments (such as your registry, storage account or Key Vault) | bridgectl.py |
+| `connect` | Nothing of its own: it prints, then runs in order, the commands above that one connection needs (`grant-storage`, `store-login` or `grant-secret`, `smb-login`, `set-database-credentials`, `allow add`, `identity-scope add`), each making the writes of its row. `--dry-run` only prints them | As those rows | bridgectl.py |
+| `list`, `status`, `logs`, `allow list`, `identity-scope list`, `connections` | Nothing. Read-only queries of the container app, its replicas and the Log Analytics workspace; `status` also reads the role assignments on each `kv://` address's secret and vault, and `connections` those the bridge identity holds | (nothing) | bridgectl.py |
 
 By default one row touches a resource you already own: the subnet added to your network.
 With your own registry, the `AcrPull` grant on it and the image written into it are two
@@ -48,7 +50,8 @@ the vault subnet and the DNS zone link on your network are two more. The templat
 the bridge key secret only when the deployment is given one, and the two pull token
 secrets only when it is given a token; a redeploy without them leaves the stored ones alone.
 `grant-storage`, `grant-secret` and `store-login` also write to resources you own (a
-storage account, a Key Vault), and only when you run them.
+storage account, a Key Vault), and only when you run them; `uninstall` deletes the role
+assignments they and the template made there.
 
 With your own registry, the `AcrPull` grant is made at registry scope, not on the
 `quovy-bridge` repository, so the bridge identity can pull any image in that registry. Use a registry dedicated to
@@ -72,10 +75,15 @@ logs), and Microsoft Entra when an allowed address is configured with an identit
 scope. The Datadog agent beside it reaches Datadog's intake once Quovy sends a key
 (see [Health metrics sent to Datadog](#health-metrics-sent-to-datadog)).
 
-**Nothing listens inbound.** The container app has no ingress, the Container Apps
-environment is internal, and the bridge opens no listening socket. A remote desktop
-session adds a second *outbound* WebSocket from the bridge to Quovy; nothing is opened
-towards the bridge.
+**No ingress.** The container app has no ingress and the Container Apps environment is
+internal. The only listener is the `/healthz` probe port (`healthPort`, default `8080`),
+which serves nothing else and is used by the Container Apps liveness probe. Every request
+from Quovy is a frame on the WebSocket the bridge opened (`http_request`,
+`query_request`, `fetch_request`, `tunnel_request`, `secret_read_request`). For a remote
+desktop, Quovy sends `tunnel_request`; the bridge checks the address against the
+allowlist, opens TCP to the desktop, then opens a second *outbound* WebSocket to
+`bridge.quovy.com:443` at the `tunnelPath` named in that request. Quovy never opens a
+connection towards the bridge, so no feature needs an inbound firewall rule.
 
 **The allowlist is enforced inside your network.** `BRIDGE_ALLOWED_ORIGINS` is set by
 the template from the addresses you give it, and the bridge refuses any address that
@@ -389,8 +397,8 @@ import alone, for the CLI path (the digest under its version tag, so an
 untagged-manifest retention policy on your registry cannot purge it, plus the cosign
 signature and attestation tags beside it), runs `cosign verify` against your copy whenever
 an identity is known (`--signing-identity`, else the one `releases.json` lists for that
-digest), and prints both values. Without `cosign` on the PATH it stops instead of importing
-silently unverified; `--skip-signature` goes ahead and prints that the copy was not checked.
+digest), and prints both values. Without `cosign` on the PATH it fetches the pinned build, and when it cannot, it stops instead
+of importing silently unverified; `--skip-signature` goes ahead and prints that the copy was not checked.
 For a digest with no known identity it prints that the copy is unverified, with the command
 to check it. Deploy
 by digest regardless; the equivalent Azure CLI commands, with the password read from a

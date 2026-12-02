@@ -166,9 +166,9 @@ for once it is published (step 3).
 
 - [ ] The last job step checks that `infra/main.json` and
       `infra/createUiDefinition.json` are served from `raw.githubusercontent.com` at
-      the tag, which the portal's Deploy to Azure button needs. It is a warning while
-      the repository is private; remove `continue-on-error` from that step in the
-      first release after the repository is made public.
+      the tag, which the portal's Deploy to Azure button needs. It is still a warning
+      (`continue-on-error`), left from when the repository was private; the repository is
+      public now, so remove `continue-on-error` from that step in the first release from it.
 
 ## Rolling back
 
