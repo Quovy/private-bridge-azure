@@ -321,7 +321,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <text class="lab labp m" x="476" y="186">results</text>
       <path class="ln" d="M436 193 H514" marker-end="url(#a)"/>
       <text class="lab m" x="474" y="223" style="font-weight:500">WebSocket,</text>
-      <text class="s m" x="474" y="237">opened by</text><text class="s m" x="474" y="250">the bridge,</text><text class="s m" x="474" y="263">outbound 443</text>
+      <text class="lab m s" x="474" y="237">opened by</text><text class="lab m s" x="474" y="250">the bridge,</text><text class="lab m s" x="474" y="263">outbound 443</text>
       <text class="s m" x="364" y="236">No ingress.</text><text class="s m" x="364" y="250">Only a health port.</text>
       <text class="s m" x="586" y="236">Never opens a</text><text class="s m" x="586" y="250">connection inward.</text>
       <rect class="pipe" x="14" y="336" width="38" height="14"/><circle class="orig" cx="14" cy="343" r="4"/>
@@ -445,7 +445,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <circle class="orig" cx="295" cy="212" r="5"/>
       <path class="ln" d="M288 212 H88" marker-end="url(#a)"/>
       <text class="lab labp e" x="278" y="205" style="font-weight:500">3  Makes the call</text>
-      <text class="lab labp e s" x="283" y="227">HTTPS, MySQL with TLS, SMB</text>
+      <text class="lab labp e s" x="278" y="227">HTTPS, MySQL with TLS, SMB</text>
       <path class="ln" d="M85 250 H292" marker-end="url(#a)"/>
       <text class="lab labp" x="97" y="244" style="font-weight:500">4  The answer</text>
       <path class="ln" d="M302 272 H562" marker-end="url(#a)"/>
@@ -494,7 +494,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <path class="ln" d="M320 230 H497" marker-end="url(#a)"/>
       <text class="lab labp m" x="408" y="222" style="font-weight:500">the file, as one stream</text>
       <text class="lab m" x="408" y="267" style="font-weight:500">3b  Or HTTPS POST, opened by the bridge, outbound 443</text>
-      <text class="s m" x="408" y="281">signed in with the bridge key, into Quovy storage</text>
+      <text class="lab m s" x="408" y="281">signed in with the bridge key, into Quovy storage</text>
       <text class="s" x="20" y="302">Up to 256 MiB and 120 s per file. Only addresses on the allowlist.</text>
       <rect class="pipe" x="14" y="324" width="38" height="14"/><circle class="orig" cx="14" cy="331" r="4"/>
       <text class="s" x="62" y="335">A connection, opened at the dot</text>
@@ -520,15 +520,15 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <text class="lab m okt" x="322" y="64" style="font-weight:600">4  Remote Desktop's TLS, end to end: the bridge copies ciphertext</text>
       <rect class="pipe" x="150" y="160" width="80" height="36"/>
       <rect class="pipe" x="326" y="106" width="180" height="54"/>
-      <rect class="pipe" x="326" y="180" width="192" height="44"/>
       <rect class="n" x="20" y="150" width="130" height="56" rx="6"/><text class="t m" x="85" y="174">Windows desktop</text><text class="s m" x="85" y="190">port 3389</text>
       <rect class="nd" x="226" y="104" width="100" height="132" rx="8"/><text class="t m w" x="276" y="174">Bridge</text>
       <rect class="nq" x="500" y="100" width="152" height="138" rx="8"/><text class="t m" x="576" y="132">Quovy</text>
+      <rect class="pipe" x="326" y="180" width="192" height="44"/>
       <rect class="n" x="512" y="176" width="128" height="52" rx="6"/><text class="t m" x="576" y="198">Agent sandbox</text><text class="s m" x="576" y="214">RDP client</text>
       <circle class="orig" cx="226" cy="178" r="5"/>
       <circle class="orig" cx="326" cy="133" r="5"/>
       <circle class="orig" cx="326" cy="202" r="5"/>
-      <text class="lab labz m" x="190" y="152" style="font-weight:500">2  Opens TCP</text>
+      <text class="lab labz m" x="186" y="152" style="font-weight:500">2  Opens TCP</text>
       <path class="ln" d="M218 171 H156" marker-end="url(#a)"/>
       <path class="ln" d="M156 186 H218" marker-end="url(#a)"/>
       <text class="lab m s" x="414" y="99">WebSocket, opened by the bridge, 443</text>
@@ -537,7 +537,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <text class="lab labp m" x="420" y="198" style="font-weight:500">the session, both ways</text>
       <path class="ln" d="M336 206 H508" marker-end="url(#a)"/>
       <path class="ln" d="M508 216 H336" marker-end="url(#a)"/>
-      <text class="lab m" x="416" y="242" style="font-weight:500">3  Second WebSocket,</text><text class="s m" x="416" y="256">opened by the bridge, 443</text>
+      <text class="lab m" x="416" y="242" style="font-weight:500">3  Second WebSocket,</text><text class="lab m s" x="416" y="256">opened by the bridge, 443</text>
       <text class="s" x="20" y="234">On the allowlist as rdp://host[:port].</text><text class="s" x="20" y="250">Nothing is opened toward your network.</text>
       <rect class="pipe" x="14" y="278" width="38" height="14"/><circle class="orig" cx="14" cy="285" r="4"/>
       <text class="s" x="62" y="289">A connection, opened at the dot</text>
