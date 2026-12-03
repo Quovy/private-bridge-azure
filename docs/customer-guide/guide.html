@@ -420,7 +420,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
   </div>
   <figure>
     <span class="fig-label">Figure 3 &middot; One call, end to end</span>
-    <svg viewBox="0 0 672 330" role="img" aria-label="Sequence. The bridge has opened a WebSocket to Quovy, outbound on port 443, and holds it open; every message between them travels on it. 1: Quovy sends a request frame to the bridge on it; the bridge checks the address against the allowlist and adds credentials from your Key Vault; the bridge opens its own connection to the allowed system and makes the call; the answer returns to the bridge on that connection; the bridge sends the result to Quovy on the WebSocket. A request for an address not on the allowlist is refused and nothing is sent.">
+    <svg viewBox="0 0 672 330" role="img" aria-label="Sequence. 1: the bridge has opened a WebSocket to Quovy, outbound on port 443, and holds it open; every message between them travels on it. 1a: Quovy sends a request frame to the bridge on it; the bridge checks the address against the allowlist and adds credentials from your Key Vault; the bridge opens its own connection to the allowed system and makes the call; the answer returns to the bridge on that connection; the bridge sends the result to Quovy on the WebSocket. A request for an address not on the allowlist is refused and nothing is sent.">
       <rect class="zc" x="4" y="4" width="416" height="322" rx="10"/>
       <rect class="zqr" x="424" y="4" width="244" height="322" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
@@ -434,9 +434,9 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <line class="life" x1="295" y1="72" x2="295" y2="316"/>
       <line class="life" x1="565" y1="72" x2="565" y2="316"/>
       <circle class="orig" cx="295" cy="86" r="5"/>
-      <text class="s m" x="431" y="91">WebSocket, opened by the bridge, outbound 443</text>
+      <text class="s m" x="431" y="91"><tspan style="font-weight:500;fill:var(--foreground)">1</tspan>  WebSocket, opened by the bridge, outbound 443</text>
       <path class="ln" d="M565 112 H305" marker-end="url(#a)"/>
-      <text class="lab labp m" x="431" y="106" style="font-weight:500">1  Sends a request frame on it</text>
+      <text class="lab labp m" x="431" y="106" style="font-weight:500">1a  Sends a request frame on it</text>
       <text class="lab labp m s" x="431" y="124">for example a SQL query</text>
       <rect class="n" x="196" y="128" width="198" height="58" rx="6"/>
       <text class="s" x="208" y="145"><tspan class="t" style="font-size:11px;fill:var(--foreground)">2</tspan>  Address on the allowlist?</text>
@@ -510,7 +510,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
   <p class="lede">An agent can work on a Windows desktop in your network over the Remote Desktop protocol. The bridge carries the session but cannot read it.</p>
   <figure>
     <span class="fig-label">Figure 5 &middot; The remote desktop path</span>
-    <svg viewBox="0 0 672 296" role="img" aria-label="Three connections, each opened by the bridge; nothing is opened toward your network. 1: on the WebSocket the bridge already holds, outbound on port 443, Quovy sends a tunnel_request frame to the bridge. 2: the bridge checks the rdp allowlist entry and opens TCP to the Windows desktop on port 3389. 3: the bridge opens a second WebSocket to Quovy, outbound on port 443, at the path named in the request; the session travels both ways on it and on the TCP connection. 4: Remote Desktop's own TLS runs end to end between Quovy's agent sandbox and the desktop; the bridge copies ciphertext. Legend: a band is a connection, opened at its dot; an arrow inside it is a message, travelling the way it points.">
+    <svg viewBox="0 0 672 296" role="img" aria-label="Three connections, each opened by the bridge; nothing is opened toward your network. 1: the bridge holds a WebSocket to Quovy, outbound on port 443. 1a: on it, Quovy sends a tunnel_request frame to the bridge. 2: the bridge checks the rdp allowlist entry and opens TCP to the Windows desktop on port 3389. 3: the bridge opens a second WebSocket to Quovy, outbound on port 443, at the path named in the request; the session travels both ways on it and on the TCP connection. 4: Remote Desktop's own TLS runs end to end between Quovy's agent sandbox and the desktop; the bridge copies ciphertext. Legend: a band is a connection, opened at its dot; an arrow inside it is a message, travelling the way it points.">
       <rect class="zc" x="4" y="4" width="420" height="262" rx="10"/>
       <rect class="zqr" x="428" y="4" width="240" height="262" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
@@ -531,8 +531,8 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <text class="lab labz m" x="186" y="152" style="font-weight:500">2  Opens TCP</text>
       <path class="ln" d="M218 171 H156" marker-end="url(#a)"/>
       <path class="ln" d="M156 186 H218" marker-end="url(#a)"/>
-      <text class="lab m s" x="414" y="99">WebSocket, opened by the bridge, 443</text>
-      <text class="lab labp m" x="414" y="133" style="font-weight:500">1  tunnel_request</text>
+      <text class="lab m s" x="414" y="99"><tspan style="font-weight:500;fill:var(--foreground)">1</tspan>  WebSocket, opened by the bridge, 443</text>
+      <text class="lab labp m" x="414" y="133" style="font-weight:500">1a  tunnel_request</text>
       <path class="ln" d="M497 145 H336" marker-end="url(#a)"/>
       <text class="lab labp m" x="420" y="198" style="font-weight:500">the session, both ways</text>
       <path class="ln" d="M336 206 H508" marker-end="url(#a)"/>
