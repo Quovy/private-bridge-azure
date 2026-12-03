@@ -64,6 +64,9 @@ def allowlist_hint(record, vault, secret):
         )
         return
     address = f"kv://{vault}/{secret}"
+    if address in smb_password_secrets(record):
+        print(f"{address} holds a file server password ({SMB_CREDENTIALS_ENV_NAME} names it): keep it off the allowlist.")
+        return
     if address not in [addresses.canonical_address(a) for a in addresses.allowed_addresses(record)]:
         print(f"{address} is not on the allowlist yet: run 'bridgectl.py allow add {address}'.")
 
@@ -183,6 +186,9 @@ def cmd_smb_login(args):
                 f"'bridgectl.py allow remove {secret}'."
             )
         login = {"user": args.user.strip(), "passwordSecret": secret}
+        if logins.get(server) == login:
+            print(f"The bridge already signs in to {server} as {login['user']} with the password in {secret}. Nothing changed.")
+            return
 
     def body(fresh):
         logins.clear()

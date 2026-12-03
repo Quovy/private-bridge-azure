@@ -249,12 +249,27 @@ def resolve_install_target(args):
     if not args.resource_group:
         args.resource_group = discovery.pick_resource_group(args.subscription)
     location = group_location(args.subscription, args.resource_group)
+    refuse_installed_group(args.subscription, args.resource_group)
     if not args.vnet:
         args.vnet = discovery.pick_virtual_network(args.subscription, location)
     bridge_subnet, vault_subnet = subnets.allocate(args.vnet, args.subnet)
     chosen = "given" if args.subnet else "the first free /27"
     print(f"Bridge subnet {bridge_subnet} ({chosen}); Key Vault subnet {vault_subnet} if its private endpoint is turned on.")
     return (args.vnet, bridge_subnet, vault_subnet), location
+
+
+def refuse_installed_group(subscription, resource_group):
+    """A second wizard would pick another free /27 and replace this version's, though the bridge keeps its subnet."""
+    installed = discovery.bridge_apps(subscription, resource_group)
+    if installed:
+        app = installed[0]
+        group = app["resourceGroup"]
+        fail(
+            f"Resource group {group} already runs the bridge {app['name']}, so install stops: it creates "
+            f"the wizard for a new installation. Move this one to a new release with 'bridgectl.py upgrade -g {group}', "
+            f"or change its settings with 'bridgectl.py redeploy -g {group}'. For a second bridge, install into "
+            "another resource group. Nothing was changed."
+        )
 
 
 def install_continues(registry, identity, skip_signature):

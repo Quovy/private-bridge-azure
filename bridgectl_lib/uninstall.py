@@ -9,6 +9,7 @@ from .constants import (
     DELETE_API_VERSIONS,
     DELETE_ORDER,
     DELETE_SKIP,
+    TEMPLATE_SPEC_NAME,
     WORKLOAD_TAG,
 )
 from .errors import BridgectlError, fail
@@ -353,4 +354,9 @@ def cmd_uninstall(args):
     prompts.confirm(resource_group, f"\nType the resource group name ({resource_group}) to delete everything above: ")
     execute_plan(args.subscription, plan)
     lead = "Finished, except what is listed above as not deleted." if plan["byHand"] else "Done."
-    print(f"\n{lead} Now remove the bridge in Quovy (Settings → Private bridges) so it stops showing as offline.")
+    print(
+        f"\n{lead} The install wizard (Template Spec {TEMPLATE_SPEC_NAME}, if 'bridgectl.py install' created one) "
+        "stays for a reinstall into this group. For a full cleanup, delete it:\n"
+        f"  az ts delete --resource-group {resource_group} --name {TEMPLATE_SPEC_NAME} --yes"
+    )
+    print("If you have not already, remove the bridge in Quovy (Settings → Private bridges) so it stops showing as offline.")

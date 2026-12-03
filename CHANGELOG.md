@@ -3,6 +3,20 @@
 Installer releases, newest first. Each release pins one bridge image digest; the
 release notes on GitHub carry the digest, signing identity and `cosign verify` command.
 
+## Unreleased
+
+- `upgrade`'s GitHub errors point at the newest release zip on
+  `https://github.com/Quovy/private-bridge-azure/releases/latest` for `--releases-file`, and no
+  longer say the repository is private or that Quovy sends the zip.
+- `install` refuses a resource group that already runs a bridge and names `upgrade` and `redeploy`.
+  Before, it picked another free /27 and replaced that version's wizard while the bridge kept its
+  subnet.
+- `uninstall` ends with the `az ts delete` line for the install wizard it keeps, and its last line
+  agrees with the guide's order: "If you have not already, remove the bridge in Quovy".
+- `smb-login` with the login it already holds changes nothing, so the bridge does not restart.
+  `store-login` and `grant-secret` no longer suggest `allow add` for a secret that holds a file
+  server password.
+
 ## v0.8.0
 
 The first release from the public repository `Quovy/private-bridge-azure`. Same bridge 0.11.3,

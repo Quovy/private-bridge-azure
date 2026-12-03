@@ -112,8 +112,6 @@ TOKEN_WARN_DAYS = 7
 # The one place that names this repository: scripts/deploy-url.sh reads it, and
 # tests/repository_name_test.py fails on any other name in a tracked file.
 RELEASES_REPOSITORY = "Quovy/private-bridge-azure"
-# Whether GitHub serves RELEASES_REPOSITORY without a token; decides upgrade's error hints.
-RELEASES_REPOSITORY_PUBLIC = True
 RAW_BASE = f"https://raw.githubusercontent.com/{RELEASES_REPOSITORY}"
 ALLOWED_ENV_NAME = "BRIDGE_ALLOWED_ORIGINS"
 # The same grammar as apps/bridge/src/env.ts, so an address bridgectl accepts

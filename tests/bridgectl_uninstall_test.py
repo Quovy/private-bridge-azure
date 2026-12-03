@@ -110,6 +110,20 @@ class UninstallTest(unittest.TestCase):
         self.assertIn("remove the bridge in Quovy", output)
         self.assertIn(SUBNET_ID, output)
 
+    def test_ends_with_the_template_spec_delete_line_and_the_guides_removal_order(self):
+        # The wizard stays for a reinstall, so a full cleanup needs its own command; the guide removes the bridge
+        # in Quovy first, so the last line must not tell the admin to do it now as if it came after.
+        fake = FakeAzure([container_app()])
+        fake.resources = INSTALL_RESOURCES
+        with fake_azure(fake), mock.patch("builtins.input", return_value="rg-bridge"):
+            output = run_main(["uninstall"])
+        self.assertIn("  az ts delete --resource-group rg-bridge --name quovy-private-bridge --yes\n", output)
+        self.assertFalse([c for c in fake.az_calls if c[0] == "ts"])
+        self.assertTrue(output.rstrip().endswith(
+            "If you have not already, remove the bridge in Quovy (Settings → Private bridges) so it stops showing as offline."
+        ))
+        self.assertNotIn("Now remove the bridge", output)
+
     def purges(self, fake):
         return [c for c in fake.az_calls if c[:2] == ["keyvault", "purge"]]
 

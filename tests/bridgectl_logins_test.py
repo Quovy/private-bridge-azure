@@ -46,6 +46,16 @@ class SmbLoginTest(unittest.TestCase):
             run_main(["smb-login", "smb://fs01.corp.example", "--user", "other", "--secret", "kv://kv-contoso/fs01-new"])
         self.assertEqual(json.loads(patched_env(fake)["BRIDGE_SMB_CREDENTIALS"])["smb://fs01.corp.example:445"]["user"], "other")
 
+    def test_an_unchanged_login_is_not_patched(self):
+        # A PATCH starts a new revision, which restarts the bridge for nothing.
+        fake = FakeAzure([with_smb_logins(container_app(key_stored=True))])
+        with fake_azure(fake):
+            output = run_main(["smb-login", "smb://FS01.corp.example", "--user", "CORP\\svc-quovy", "--secret", "kv://kv-contoso/fs01-password"])
+        self.assertEqual(patches(fake), [])
+        self.assertIn("already signs in to smb://fs01.corp.example:445 as CORP\\svc-quovy", output)
+        self.assertIn("Nothing changed.", output)
+        self.assertNotIn("restart", output.lower())
+
     def test_remove_drops_the_env_var_with_the_last_login(self):
         fake = FakeAzure([with_smb_logins(container_app(key_stored=True))])
         with fake_azure(fake):
@@ -105,6 +115,14 @@ class GrantSecretTest(unittest.TestCase):
         self.assertIn("run 'bridgectl.py allow add kv://kv-contoso/desk-claims-01'", output)
         self.assertNotIn("every secret", output)
         self.assertEqual(fake.requests, [], "a grant writes no secret and changes no container app")
+
+    def test_a_file_server_password_gets_no_allow_add_hint(self):
+        # allow add refuses that secret and the bridge would refuse to start with it allowed.
+        fake = FakeAzure([with_smb_logins(container_app())])
+        with fake_azure(fake):
+            output = run_main(["grant-secret", "--vault", "kv-contoso", "--secret", "fs01-password"])
+        self.assertNotIn("allow add kv://kv-contoso/fs01-password", output)
+        self.assertIn("kv://kv-contoso/fs01-password holds a file server password (BRIDGE_SMB_CREDENTIALS names it): keep it off the allowlist.", output)
 
     def test_all_secrets_grants_on_the_vault_and_warns(self):
         fake = FakeAzure([container_app()])
