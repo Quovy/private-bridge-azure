@@ -112,15 +112,13 @@ class UpgradeTest(unittest.TestCase):
         self.assertIn("docker.io/someone/other:latest", str(caught.exception))
         self.assertEqual(fake.requests, [])
 
-    def test_raw_url_failure_points_at_releases_file(self):
+    def test_raw_url_failure_points_at_the_latest_release_zip(self):
         fake = FakeAzure([container_app(key_stored=True)])
-        error = urllib.error.HTTPError("https://raw.githubusercontent.com/x", 404, "Not Found", {}, None)
-        with fake_azure(fake), mock.patch.object(urllib.request, "urlopen", side_effect=error), mock.patch.object(
-            constants, "RELEASES_REPOSITORY_PUBLIC", False
-        ), self.assertRaises(bridgectl.BridgectlError) as caught:
-            run_main(["upgrade", "--version", "0.1.0"])
-        self.assertIn("--releases-file", str(caught.exception))
-        self.assertIn("GITHUB_TOKEN", str(caught.exception))
+        error = urllib.error.HTTPError("https://raw.githubusercontent.com/x", 503, "Unavailable", {}, None)
+        with fake_azure(fake), mock.patch.object(urllib.request, "urlopen", side_effect=error), \
+                self.assertRaises(bridgectl.BridgectlError) as caught:
+            run_main(["upgrade"])
+        self.assertIn(f"--releases-file set to releases.json from the newest release zip at {release_catalog.LATEST_RELEASE}", str(caught.exception))
 
     def test_release_list_is_read_from_the_renamed_repository_at_the_tag(self):
         # Zips from before the rename rely on GitHub's redirect; new ones must not.
@@ -263,10 +261,9 @@ class FetchTextTest(unittest.TestCase):
 
     URL = f"{constants.RAW_BASE}/v9.9.9/releases.json"
 
-    def fetch(self, error, token=None, missing=None, public=False):
+    def fetch(self, error, token=None, missing=None):
         environ = {"GITHUB_TOKEN": token} if token else {}
-        with mock.patch.dict(os.environ, environ, clear=False), mock.patch.object(urllib.request, "urlopen", side_effect=error), \
-                mock.patch.object(constants, "RELEASES_REPOSITORY_PUBLIC", public):
+        with mock.patch.dict(os.environ, environ, clear=False), mock.patch.object(urllib.request, "urlopen", side_effect=error):
             if not token:
                 os.environ.pop("GITHUB_TOKEN", None)
             with self.assertRaises(bridgectl.BridgectlError) as caught:
@@ -276,46 +273,30 @@ class FetchTextTest(unittest.TestCase):
     def refused(self, code):
         return urllib.error.HTTPError(self.URL, code, "", {}, io.BytesIO(b""))
 
-    def test_401_and_403_ask_for_a_token(self):
-        for code in (401, 403):
-            with self.subTest(code=code):
-                message = self.fetch(self.refused(code))
-                self.assertIn("needs a token", message)
-                self.assert_zip_before_token(message)
-
-    def test_a_refused_token_is_named_as_the_problem(self):
-        self.assertIn("refused the GITHUB_TOKEN set here", self.fetch(self.refused(401), token="ghp_x"))
-
-    def test_404_with_a_token_says_the_version_does_not_exist(self):
-        message = self.fetch(self.refused(404), token="ghp_x", missing=lambda: "Installer release 9.9.9 is not published (this copy knows 0.1.0).")
-        self.assertIn("Installer release 9.9.9 is not published (this copy knows 0.1.0).", message)
-        self.assertNotIn("answers 404 without", message)
-
-    def test_404_without_a_token_also_names_the_private_repository(self):
+    def test_404_names_only_the_missing_version(self):
+        # The repository is public, so a 404 is the version, nothing else.
         message = self.fetch(self.refused(404), missing=lambda: "Installer release 9.9.9 is not published: check --version.")
-        # Private and tokenless, an existing release 404s too: the token comes first, the version second.
-        self.assertLess(message.index("answers 404 without GITHUB_TOKEN"), message.index("Otherwise: Installer release 9.9.9"))
-        self.assert_zip_before_token(message)
-
-    def test_public_404_names_only_the_missing_version(self):
-        # A public repository serves every release without a token, so a 404 is the version, nothing else.
-        message = self.fetch(self.refused(404), missing=lambda: "Installer release 9.9.9 is not published: check --version.", public=True)
         self.assertEqual(message, f"GitHub has nothing at {self.URL}. Installer release 9.9.9 is not published: check --version.")
 
-    def test_public_403_without_a_token_is_the_rate_limit_not_access(self):
-        message = self.fetch(self.refused(403), public=True)
+    def test_403_without_a_token_is_the_rate_limit_not_access(self):
+        message = self.fetch(self.refused(403))
         self.assertIn("GitHub's hourly limit for requests without a token", message)
-        self.assertNotIn("is private", message)
 
-    def test_public_401_with_a_token_names_the_token(self):
-        message = self.fetch(self.refused(401), token="ghp_x", public=True)
-        self.assertIn("refused the GITHUB_TOKEN set here", message)
-        self.assertNotIn("is private", message)
+    def test_401_with_a_token_names_the_token(self):
+        self.assertIn("refused the GITHUB_TOKEN set here", self.fetch(self.refused(401), token="ghp_x"))
 
-    def assert_zip_before_token(self, message):
-        # A customer cannot read the private repository: the zip Quovy sends is the step for them, a token is not.
-        self.assertIn("Run the command from the newest release zip Quovy sent, with --releases-file releases.json", message)
-        self.assertLess(message.index("release zip"), message.index("set GITHUB_TOKEN instead"))
+    def test_every_failure_points_at_the_public_release_not_at_quovy(self):
+        # Releases are published on GitHub: no message may send the admin to Quovy for a zip or call the repository private.
+        for error in (self.refused(401), self.refused(403), self.refused(404), self.refused(418), self.refused(503), TimeoutError("timed out")):
+            with self.subTest(error=getattr(error, "code", type(error).__name__)):
+                message = self.fetch(error)
+                self.assertIn(f"https://github.com/{constants.RELEASES_REPOSITORY}/releases/latest", message)
+                self.assertNotIn("Quovy sent", message)
+                self.assertNotIn("is private", message)
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(bridgectl.BridgectlError) as caught:
+            release_catalog.read_releases_file(releases_file(directory, []))
+        self.assertIn("releases/latest", str(caught.exception))
+        self.assertNotIn("Quovy sent", str(caught.exception))
 
     def test_5xx_says_to_wait(self):
         self.assertIn("a fault on its side. Wait a few minutes", self.fetch(self.refused(503)))

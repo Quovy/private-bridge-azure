@@ -17,6 +17,7 @@ from bridgectl_fakes import (
     FakeAzure,
     arg_after,
     az_call,
+    container_app,
     fake_azure,
     run_main,
 )
@@ -88,7 +89,7 @@ class InstallTest(unittest.TestCase):
         heads = [tuple(c[:2]) for c in fake.az_calls]
         self.assertEqual(
             heads,
-            [("group", "show"), ("network", "vnet"), ("acr", "show"), ("acr", "manifest"), ("acr", "import"),
+            [("group", "show"), ("containerapp", "list"), ("network", "vnet"), ("acr", "show"), ("acr", "manifest"), ("acr", "import"),
              ("acr", "import"), ("acr", "import"), ("acr", "manifest"), ("acr", "login"), ("ts", "create"),
              ("ts", "list")],
         )
@@ -320,6 +321,27 @@ class InstallTest(unittest.TestCase):
         self.assertNotIn("Using the only", output)
         self.assertFalse(any(c[:2] == ["group", "list"] for c in fake.az_calls))
         self.assertFalse(any(c[:3] == ["network", "vnet", "list"] for c in fake.az_calls))
+
+    def test_an_installed_group_is_refused_before_a_new_subnet_or_wizard(self):
+        # A second wizard would pick another free /27 and replace this version's, while the bridge runs on its own.
+        for argv in (["install", "-g", "RG-Bridge", "--vnet", VNET_ID], ["install"]):
+            with self.subTest(argv=argv):
+                fake = FakeAzure([container_app(resource_group="rg-bridge")])
+                with fake_azure(fake) as prompt, self.assertRaises(bridgectl.BridgectlError) as caught:
+                    run_main(argv)
+                message = str(caught.exception)
+                self.assertIn("Resource group rg-bridge already runs the bridge quovy-bridge", message)
+                self.assertIn("'bridgectl.py upgrade -g rg-bridge'", message)
+                self.assertIn("'bridgectl.py redeploy -g rg-bridge'", message)
+                self.assertIn("Nothing was changed.", message)
+                self.assertFalse(any(c[:2] in (["network", "vnet"], ["acr", "import"], ["ts", "create"]) for c in fake.az_calls))
+                self.preflight.assert_not_called()
+                prompt.assert_not_called()
+
+    def test_a_bridge_in_another_group_does_not_stop_install(self):
+        fake = FakeAzure([container_app(resource_group="rg-elsewhere")])
+        output, _ = self.run_install(fake)
+        self.assertIn("Created Template Spec", output)
 
     def test_a_full_network_stops_install_before_preflight(self):
         fake = FakeAzure()

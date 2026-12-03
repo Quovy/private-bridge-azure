@@ -42,57 +42,42 @@ def registry_name(reference):
     return reference.split(".", 1)[0]
 
 
-# While the repository is private, a customer gets new releases as the zip Quovy sends, not from GitHub.
-FROM_ZIP = (
-    "from the newest release zip Quovy sent, with --releases-file releases.json (the zip you installed from lists "
-    "releases only up to its own)"
+LATEST_RELEASE = f"https://github.com/{RELEASES_REPOSITORY}/releases/latest"
+NEWEST_ZIP = f"the newest release zip at {LATEST_RELEASE}"
+WITH_RELEASES_FILE = (
+    f"with --releases-file set to releases.json from {NEWEST_ZIP} (the zip you installed from lists releases only up "
+    "to its own)"
 )
 
 
-def zip_first(token):
-    tail = "or fix GITHUB_TOKEN" if token else "with access to the repository, set GITHUB_TOKEN instead"
-    return f"Run the command {FROM_ZIP}; {tail}."
-
-
 def fetch_text(url, missing=None):
-    """The text at url on GitHub; missing() explains a 404 beyond the private-repository case."""
+    """The text at url on GitHub; missing() explains a 404."""
     headers = {"Accept": "text/plain, application/json"}
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
-    fallback = f"or run it {FROM_ZIP}"
+    fallback = f"or run it {WITH_RELEASES_FILE}"
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.read().decode()
     except urllib.error.HTTPError as error:
         if error.code in (401, 403):
-            if constants.RELEASES_REPOSITORY_PUBLIC:
-                cause = (
-                    "it refused the GITHUB_TOKEN set here: check it has not expired, or unset it"
-                    if token
-                    else "that is GitHub's hourly limit for requests without a token: wait, or set GITHUB_TOKEN"
-                )
-                fail(f"GitHub answered {error.code} for {url}: {cause}. Run the command again, {fallback}.")
-            refused = "refused the GITHUB_TOKEN set here: check it has not expired and can read" if token else "needs a token to read"
-            fail(
-                f"GitHub answered {error.code} for {url}: it {refused} {RELEASES_REPOSITORY} while that repository is "
-                f"private (a 403 can also be GitHub's hourly limit for requests without a token). {zip_first(token)}"
+            cause = (
+                "it refused the GITHUB_TOKEN set here: check it has not expired, or unset it"
+                if token
+                else "that is GitHub's hourly limit for requests without a token: wait, or set GITHUB_TOKEN"
             )
+            fail(f"GitHub answered {error.code} for {url}: {cause}. Run the command again, {fallback}.")
         if error.code == 404:
-            # Without a token a private repository answers 404 for a release that exists, so that comes first.
-            private = not token and not constants.RELEASES_REPOSITORY_PUBLIC
-            hints = [f"While {RELEASES_REPOSITORY} is private GitHub answers 404 without GITHUB_TOKEN. {zip_first(token)}"] if private else []
-            if missing:
-                hints.append(("Otherwise: " if hints else "") + missing())
-            fail(" ".join([f"GitHub has nothing at {url}.", *hints] if hints else [f"GitHub has nothing at {url}. Run the command again, {fallback}."]))
+            fail(f"GitHub has nothing at {url}. " + (missing() if missing else f"Run the command again, {fallback}."))
         if error.code >= 500:
             fail(f"GitHub answered {error.code} for {url}, a fault on its side. Wait a few minutes and run the command again, {fallback}.")
         fail(f"GitHub answered {error.code} for {url}. Run the command again, {fallback}.")
     except (OSError, http.client.HTTPException) as error:
         fail(f"Could not read {url}: {getattr(error, 'reason', error)}. Check your network reaches GitHub and run the command again, {fallback}.")
     except UnicodeDecodeError:
-        fail(f"{url} is not text, so it is not releases.json. Run the command {FROM_ZIP}.")
+        fail(f"{url} is not text, so it is not releases.json. Run the command {WITH_RELEASES_FILE}.")
 
 
 def missing_version(version, given=True):
@@ -117,15 +102,15 @@ def read_releases_file(path):
         releases = json.loads(Path(path).read_text())
     except (OSError, json.JSONDecodeError) as error:
         fail(
-            f"Could not read {path} as releases.json: {error}. Pass --releases-file the releases.json inside the "
-            "newest release zip Quovy sent."
+            f"Could not read {path} as releases.json: {error}. Pass --releases-file the releases.json inside "
+            f"{NEWEST_ZIP}."
         )
     return checked_releases(releases, path)
 
 
 def checked_releases(releases, source):
     if not isinstance(releases, list) or not releases or not all(isinstance(r, dict) for r in releases):
-        fail(f"releases.json from {source} lists no releases. Use the releases.json inside the newest release zip Quovy sent.")
+        fail(f"releases.json from {source} lists no releases. Use the releases.json inside {NEWEST_ZIP}.")
     return releases
 
 
@@ -159,7 +144,7 @@ def remote_releases(version=None):
     try:
         releases = json.loads(fetch_text(url, lambda: missing_version(version, given)))
     except json.JSONDecodeError as error:
-        fail(f"{url} is not valid releases.json: {error}. Run the command {FROM_ZIP}.")
+        fail(f"{url} is not valid releases.json: {error}. Run the command {WITH_RELEASES_FILE}.")
     return checked_releases(releases, url)
 
 

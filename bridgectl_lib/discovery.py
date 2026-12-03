@@ -13,8 +13,8 @@ from .constants import (
 from .errors import fail
 
 
-def discover(subscription, resource_group=None):
-    """Find every installed bridge by tag. This is the only state lookup."""
+def bridge_apps(subscription, resource_group=None):
+    """The container apps tagged as a bridge, in resource_group when given; empty when there are none."""
     records = azure.az_json(
         "containerapp",
         "list",
@@ -24,6 +24,12 @@ def discover(subscription, resource_group=None):
     ) or []
     if resource_group:
         records = [r for r in records if r["resourceGroup"].lower() == resource_group.lower()]
+    return records
+
+
+def discover(subscription, resource_group=None):
+    """Find every installed bridge by tag. This is the only state lookup."""
+    records = bridge_apps(subscription, resource_group)
     if not records:
         where = f" in resource group {resource_group}" if resource_group else ""
         fail(
