@@ -5,7 +5,7 @@ release notes on GitHub carry the digest, signing identity and `cosign verify` c
 
 ## Unreleased
 
-- `upgrade`'s GitHub errors point at the newest release zip on
+- When `upgrade` cannot read GitHub, its error points at the newest release zip on
   `https://github.com/Quovy/private-bridge-azure/releases/latest` for `--releases-file`, and no
   longer say the repository is private or that Quovy sends the zip.
 - `install` refuses a resource group that already runs a bridge and names `upgrade` and `redeploy`.

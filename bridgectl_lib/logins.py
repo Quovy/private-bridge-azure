@@ -64,7 +64,12 @@ def allowlist_hint(record, vault, secret):
         )
         return
     address = f"kv://{vault}/{secret}"
-    if address in smb_password_secrets(record):
+    try:
+        smb_password = address in smb_password_secrets(record)
+    except BridgectlError:
+        # A hint must not fail a grant that already succeeded; smb-login reports the unreadable value.
+        smb_password = False
+    if smb_password:
         print(f"{address} holds a file server password ({SMB_CREDENTIALS_ENV_NAME} names it): keep it off the allowlist.")
         return
     if address not in [addresses.canonical_address(a) for a in addresses.allowed_addresses(record)]:

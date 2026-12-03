@@ -124,6 +124,13 @@ class GrantSecretTest(unittest.TestCase):
         self.assertNotIn("allow add kv://kv-contoso/fs01-password", output)
         self.assertIn("kv://kv-contoso/fs01-password holds a file server password (BRIDGE_SMB_CREDENTIALS names it): keep it off the allowlist.", output)
 
+    def test_unreadable_file_server_logins_do_not_fail_a_finished_grant(self):
+        fake = FakeAzure([with_smb_logins(container_app(), "not json")])
+        with fake_azure(fake):
+            output = run_main(["grant-secret", "--vault", "kv-contoso", "--secret", "desk-01"])
+        self.assertEqual(len(role_creates(fake)), 1)
+        self.assertIn("kv://kv-contoso/desk-01 is not on the allowlist yet", output)
+
     def test_all_secrets_grants_on_the_vault_and_warns(self):
         fake = FakeAzure([container_app()])
         with fake_azure(fake):
