@@ -434,7 +434,8 @@ given. Hidden prompts are exempt: a secret is never echoed back. `scripts/prefli
   several are a numbered choice, none is an error naming how to create one, and without a
   terminal a missing value fails naming the flag. A group that already runs a bridge is refused
   before any change, naming `upgrade -g <group>` and `redeploy -g <group>`: a second wizard would
-  pick another free /27. Networks are offered in the group's region only. The bridge subnet is `--subnet` or the first free /27 in the network's address space
+  pick another free /27. Networks are offered in the group's region only. The bridge subnet is
+  `--subnet` or the first free /27 in the network's address space
   that overlaps no subnet; the Key Vault subnet is the first free /28 after it. No room is an
   error. It then runs `preflight` with those values and stops on a failure, before any change.
   `preflight.sh` checks the subscription `az account set` selected, so `--subscription` naming
@@ -484,8 +485,8 @@ given. Hidden prompts are exempt: a secret is never echoed back. `scripts/prefli
   delete passes the template's API version, because without one `az` picks the newest a type
   lists, which a region may not serve yet (seen 2026-10-28 for private endpoints). A failed delete
   still purges a vault already deleted. It keeps the install wizard (Template Spec
-  `quovy-private-bridge`) for a reinstall and ends with its `az ts delete` command, then "If you have
-  not already, remove the bridge in Quovy".
+  `quovy-private-bridge`) for a reinstall; a run that deletes its plan ends with the wizard's
+  `az ts delete` command, then "If you have not already, remove the bridge in Quovy".
 - **`list`, `status`, `logs`, `allow list`, `identity-scope list`** only read. `status` shows each `kv://` entry's grant,
   counting assignments on the secret, the vault and its ancestors.
 

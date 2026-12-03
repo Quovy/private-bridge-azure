@@ -112,12 +112,12 @@ and it still needs the token as a parameter.
 
 ## 3. Distribution without Deploy to Azure: a Template Spec
 
-> **Note (2026-12-03).** The repository is public since 2026-12-02 and Deploy to Azure works from
-> v0.8.0, its first release there. `install` still creates the Template Spec, which presets the
-> network and images.
+> **Note (2026-12-03).** The repository is public since 2026-12-02, and from v0.8.0, its first release
+> there, the Deploy to Azure button opens the form. `install` still creates the Template Spec, now
+> because it presets the network and images.
 
-Deploy to Azure fetches `main.json` and the form from public URLs, so it cannot work from a
-private repository. A [Template Spec](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs)
+Deploy to Azure fetches `main.json` and the form from public URLs, so it could not work while the
+repository was private. A [Template Spec](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs)
 stores the template and a portal form inside the customer's own subscription, and the portal
 deploys it with the form ([portal forms for template specs](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs-create-portal-forms)).
 
