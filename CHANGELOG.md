@@ -3,11 +3,6 @@
 Installer releases, newest first. Each release pins one bridge image digest; the
 release notes on GitHub carry the digest, signing identity and `cosign verify` command.
 
-## Unreleased
-
-- Docs: with a pull token the bridge subnet also needs outbound HTTPS to `tuf-repo-cdn.sigstore.dev`
-  (the release import job runs `cosign verify` there). Earlier docs said only where `bridgectl` runs.
-
 ## v0.8.0
 
 The first release from the public repository `Quovy/private-bridge-azure`. Same bridge 0.11.3,

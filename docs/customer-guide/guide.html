@@ -748,14 +748,14 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
     <thead><tr><th style="width:38%">Destination</th><th style="width:34%">Why</th><th>When</th></tr></thead>
     <tbody>
       <tr><td><code>bridge.quovy.com</code></td><td>The Quovy connection</td><td>Always</td></tr>
-      <tr><td><code>quovybridge.azurecr.io</code> and <code>*.blob.core.windows.net</code> (East US 2)</td><td>The bridge and agent images, and their layers</td><td>Unless you use your own registry</td></tr>
+      <tr><td><code>quovybridge.azurecr.io</code> and <code>*.blob.core.windows.net</code> (East US 2)</td><td>The bridge and agent images, and their layers</td><td>Unless you use your own registry; with a pull token, the release import job reads it</td></tr>
       <tr><td>Your registry's login server and data endpoints</td><td>Your copy of the images</td><td>With your own registry</td></tr>
       <tr><td><code>login.microsoftonline.com</code></td><td>Managed identity tokens</td><td>Always</td></tr>
       <tr><td><code>&lt;vault&gt;.vault.azure.net</code></td><td>The bridge key and other secrets</td><td>Always (private endpoint if you choose it)</td></tr>
       <tr><td>Azure Monitor</td><td>Logs to your workspace</td><td>Always</td></tr>
       <tr><td><code>mcr.microsoft.com</code>, <code>*.data.mcr.microsoft.com</code></td><td>Container Apps system containers</td><td>Always</td></tr>
       <tr><td>Datadog intake for the site (<code>*.datadoghq.com</code>)</td><td>Health metrics</td><td>When the agent is on</td></tr>
-      <tr><td><code>tuf-repo-cdn.sigstore.dev</code></td><td>Signature check trust root</td><td>Where you run <code>bridgectl.py</code>; also the bridge subnet with a pull token (release import job)</td></tr>
+      <tr><td><code>tuf-repo-cdn.sigstore.dev</code></td><td>Signature check trust root</td><td>With a pull token (release import job). Also needed where you run <code>bridgectl.py</code></td></tr>
     </tbody>
   </table>
   <p>In a network security group of your own, these service tags cover the Azure destinations on TCP 443: <code>AzureContainerRegistry.EastUS2</code>, <code>Storage.EastUS2</code>, <code>AzureActiveDirectory</code>, <code>AzureKeyVault</code>, <code>AzureMonitor</code>, <code>MicrosoftContainerRegistry</code> and <code>AzureFrontDoor.FirstParty</code>. The addresses of <code>bridge.quovy.com</code> change, so allow it by name on a firewall. Do not deny Azure DNS (<code>168.63.129.16</code>).</p>

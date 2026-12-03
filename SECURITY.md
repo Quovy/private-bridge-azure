@@ -442,7 +442,8 @@ argument there, and every line the job logs has it removed. Quovy moving `stable
 signed digest is a release reaching your registry; with `autoUpgrade` it is also that
 release running, so leave `autoUpgrade` off where a person must approve each change.
 The job runs in the bridge's Container Apps environment, so the bridge subnet needs outbound
-HTTPS to Quovy's registry and to `tuf-repo-cdn.sigstore.dev`, the `cosign verify` trust root
+HTTPS to `quovybridge.azurecr.io`, its layers on `*.blob.core.windows.net` and
+`tuf-repo-cdn.sigstore.dev`, the `cosign verify` trust root
 ([docs/design/contract.md](docs/design/contract.md#egress)).
 
 ## Audit

@@ -143,15 +143,15 @@ The bridge only connects out. A firewall in front of the bridge subnet must allo
 | Destination | Why | When |
 | --- | --- | --- |
 | `bridge.quovy.com` | The Quovy API (`quovyApiUrl`) | always |
-| `quovybridge.azurecr.io` | The registry serving the bridge and agent images | no private registry |
-| `*.blob.core.windows.net` (East US 2) | Its image layers: the registry has no dedicated data endpoint, so layers come from its region's blob storage | no private registry |
+| `quovybridge.azurecr.io` | The registry serving the bridge and agent images | no private registry; with a pull token, the release import job reads it |
+| `*.blob.core.windows.net` (East US 2) | Its image layers: the registry has no dedicated data endpoint, so layers come from its region's blob storage | as `quovybridge.azurecr.io` |
 | your registry's login server and data endpoints | Your copy of the images | your own registry |
 | `login.microsoftonline.com` | Managed identity tokens (Microsoft Entra ID) | always |
 | `<vault>.vault.azure.net` | The bridge key and other secrets | always (private endpoint with `keyVaultPrivateEndpoint`) |
 | Azure Monitor | Container Apps logs to the workspace | always |
 | `mcr.microsoft.com`, `*.data.mcr.microsoft.com` | Container Apps system containers | always |
 | Datadog intake for your site (for example `*.datadoghq.com`) | Agent metrics | `datadogAgent` or a stored Datadog key |
-| `tuf-repo-cdn.sigstore.dev` | `cosign verify`'s trust root | from where `bridgectl` runs (install, import, upgrade); also from the bridge subnet with a pull token, where the release import job runs `cosign verify` |
+| `tuf-repo-cdn.sigstore.dev` | `cosign verify`'s trust root | with a pull token, the release import job runs `cosign verify`; also from where `bridgectl` runs (`install`, `import-image`, `upgrade`), not otherwise the bridge subnet |
 
 Microsoft lists the platform's own dependencies for a workload profiles environment in
 [Securing a virtual network in Azure Container Apps](https://learn.microsoft.com/azure/container-apps/firewall-integration),
