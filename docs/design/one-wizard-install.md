@@ -110,10 +110,14 @@ and it still needs the token as a parameter.
 > `--registry` now imports nothing: the bridge pulls its pinned digest from `quovybridge.azurecr.io`
 > without signing in, and the wizard has no pull token fields (`docs/design/contract.md`, Distribution).
 
-## 3. Distribution while the repository is private: a Template Spec
+## 3. Distribution without Deploy to Azure: a Template Spec
 
-Deploy to Azure fetches `main.json` and the form from public URLs, so it cannot work from a
-private repository. A [Template Spec](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs)
+> **Note (2026-12-03).** The repository is public since 2026-12-02, and from v0.8.0, its first release
+> there, the Deploy to Azure button opens the form. `install` still creates the Template Spec, now
+> because it presets the network and images.
+
+Deploy to Azure fetches `main.json` and the form from public URLs, so it could not work while the
+repository was private. A [Template Spec](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs)
 stores the template and a portal form inside the customer's own subscription, and the portal
 deploys it with the form ([portal forms for template specs](https://learn.microsoft.com/azure/azure-resource-manager/templates/template-specs-create-portal-forms)).
 
@@ -124,8 +128,7 @@ deploys it with the form ([portal forms for template specs](https://learn.micros
   `kind`, `location` and `resourceGroupId`, and `basics('x')` / `location()` become
   `steps('basics').x` / `steps('basics').resourceScope.location.name`. `bridgectl install` converts
   `infra/createUiDefinition.json` mechanically, so the form has one source and the conversion is
-  unit-tested. The Deploy to Azure button keeps using `createUiDefinition.json` unchanged once the
-  repository is public.
+  unit-tested. The Deploy to Azure button uses `createUiDefinition.json` unchanged.
 - The spec lives in the bridge's resource group, named `quovy-private-bridge`, version = the
   installer `VERSION`. Creating it needs `Microsoft.Resources/templateSpecs/write` and
   `…/versions/write` on that group, which Contributor has. `preflight` checks for them.
@@ -134,7 +137,8 @@ deploys it with the form ([portal forms for template specs](https://learn.micros
   That link opens the form. The spec is also listed under **Template specs** in the portal.
 - `uninstall` deletes only resources tagged `workload=quovy-private-bridge`, the bridge's subnets
   and its identities' role assignments. The untagged spec is
-  left in place for a reinstall and goes with the resource group.
+  left in place for a reinstall and goes with the resource group; `uninstall` prints its `az ts delete`
+  command.
 
 ## 4. The form
 
