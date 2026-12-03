@@ -845,7 +845,7 @@ shasum -a 256 -c quovy-private-bridge.zip.sha256 &amp;&amp;
   <h3>3. Create the resource group and store the wizard</h3>
 <pre><code>az group create --name &lt;resource group&gt; --location &lt;region of your network&gt;
 python3 bridgectl.py install</code></pre>
-  <p><code>install</code> asks for the resource group and the virtual network, picks the first free /27 (or takes <code>--subnet</code>), and runs the pre-flight: providers, the subnet, the region, a <code>what-if</code> of the template, a soft-deleted vault from an earlier install, and your right to create the Template Spec. It prints the fix under each failed line and stops. It then verifies the image signature, stores the wizard as the Template Spec <code>quovy-private-bridge</code> in the group (an Azure resource that holds a template and its portal form), and prints the wizard's link.</p>
+  <p><code>install</code> asks for the resource group first and refuses one that already runs a bridge, before any change: move that bridge to a new release with <code>upgrade -g &lt;resource group&gt;</code>, change its settings with <code>redeploy -g &lt;resource group&gt;</code>, or install a second bridge into another group. It then asks for the virtual network, picks the first free /27 (or takes <code>--subnet</code>), and runs the pre-flight: providers, the subnet, the region, a <code>what-if</code> of the template, a soft-deleted vault from an earlier install, and your right to create the Template Spec. It prints the fix under each failed line and stops. Last, it verifies the image signature, stores the wizard as the Template Spec <code>quovy-private-bridge</code> in the group (an Azure resource that holds a template and its portal form), and prints the wizard's link.</p>
   <div class="callout">
     <span class="label">Your own registry</span>
     <p>Add <code>--registry &lt;your registry name&gt;</code>. <code>install</code> asks for Quovy's pull token at a hidden prompt, imports the release's image and its signature into your registry, and verifies the copy. The template grants the bridge identity <strong>AcrPull on the whole registry</strong>, so prefer a registry that holds only the bridge image. The hourly release import job exists only if you also give the pull token in the wizard (Advanced) or later with <code>bridgectl.py redeploy --pull-token</code>.</p>
@@ -1110,7 +1110,7 @@ GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
     <li><strong>Then remove the bridge in Quovy</strong> (Settings &rarr; Private bridges), as <code>uninstall</code>'s last line says, so it stops showing as offline. Quovy blocks removal while integrations still depend on it.</li>
   </ol>
   <ul>
-    <li><code>uninstall</code> leaves the Template Spec in place for a reinstall, and the module deployment history entries. Deleting the resource group removes both.</li>
+    <li><code>uninstall</code> leaves the Template Spec in place for a reinstall, and the module deployment history entries. Its closing lines print the <code>az ts delete</code> command that removes the Template Spec; deleting the resource group removes both.</li>
     <li>With your own registry, check no role assignment for the bridge remains on it: <code>az role assignment list --scope &lt;registry id&gt; --output table</code>. One left behind shows "Identity not found".</li>
     <li>Do not delete the <code>ME_</code> resource group by hand; Azure removes it with the environment.</li>
   </ul>

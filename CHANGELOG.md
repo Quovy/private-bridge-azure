@@ -3,11 +3,14 @@
 Installer releases, newest first. Each release pins one bridge image digest; the
 release notes on GitHub carry the digest, signing identity and `cosign verify` command.
 
-## Unreleased
+## v0.8.1
+
+Fixes after v0.8.0. Same bridge 0.11.3, Datadog agent 7.84.6 and release import job 0.1.4
+digests as v0.8.0.
 
 - When `upgrade` cannot read GitHub, its error points at the newest release zip on
   `https://github.com/Quovy/private-bridge-azure/releases/latest` for `--releases-file`, and no
-  longer say the repository is private or that Quovy sends the zip.
+  longer says the repository is private or that Quovy sends the zip.
 - `install` refuses a resource group that already runs a bridge and names `upgrade` and `redeploy`.
   Before, it picked another free /27 and replaced that version's wizard while the bridge kept its
   subnet.
@@ -16,6 +19,10 @@ release notes on GitHub carry the digest, signing identity and `cosign verify` c
 - `smb-login` with the login it already holds changes nothing, so the bridge does not restart.
   `store-login` and `grant-secret` no longer suggest `allow add` for a secret that holds a file
   server password.
+
+Upgrade: the bridge image is unchanged, so a running bridge needs nothing. Download the zip from
+`https://github.com/Quovy/private-bridge-azure/releases/latest` and check its hash to use the fixed
+commands.
 
 ## v0.8.0
 
