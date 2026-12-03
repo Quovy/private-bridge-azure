@@ -3,6 +3,40 @@
 Installer releases, newest first. Each release pins one bridge image digest; the
 release notes on GitHub carry the digest, signing identity and `cosign verify` command.
 
+## v0.8.0
+
+The first release from the public repository `Quovy/private-bridge-azure`. Same bridge 0.11.3,
+Datadog agent 7.84.6 and release import job 0.1.4 digests as v0.7.3.
+
+- `https://github.com/Quovy/private-bridge-azure/releases/latest/download/quovy-private-bridge.zip`
+  (and `.zip.sha256`) serves the release GitHub marks Latest; each release also keeps its
+  `quovy-private-bridge-v<version>.zip`. The two zips are byte-identical, wherever the tag is built.
+- The Deploy to Azure button works, pinned to this release. `bridgectl.py install` and its Template
+  Spec wizard remain the recommended path, since they check the image signature first.
+- `upgrade` reads `releases.json` from this repository with no `--releases-file` and no GitHub
+  token. From a v0.7.3 or older zip, pass `--releases-file releases.json` from this zip.
+- `releases.json` lists v0.7.3 and later only: earlier bridge images were signed under a previous
+  source repository owner, and the release gate accepts one bridge signing identity.
+- New `identity-scope add|remove|list` sets the Entra scope the bridge requests for an allowed API,
+  per origin, after install. `redeploy` keeps the scopes; `allow remove` of an origin's last address
+  drops its scope.
+- New `connect <type>` (`https`, `entra-api`, `rdp`, `azure-files`, `windows-share`, `mysql`,
+  `key-vault-login`) adds one connection after install: it checks every address first, prints the
+  existing commands it will run and runs them in order (`--dry-run` only prints). New
+  `connections` lists addresses, logins, identity scopes and role grants. Both are tested against
+  a simulated Azure CLI only, not yet against a live bridge.
+- `bridgectl.py`, `scripts/preflight.sh` and `tools/connect_targets.py` refuse a value left as a
+  placeholder from the instructions (`<...>`, `VNET_RESOURCE_ID` and the like) before any `az` call
+  or prompt.
+- `uninstall --subscription` passes the subscription to every `az resource` call, so it works for
+  a bridge in another subscription than the Azure CLI's default.
+- `status` gives the real restart delay after the bridge loses Quovy (about 6.5 minutes, not five).
+  `install` no longer tells you to run `install` in the middle of its own pre-flight output.
+
+Upgrade: the bridge image is unchanged, so a running bridge needs nothing (`upgrade` says the
+bridge already runs this digest). Download the zip above and check its hash to use the new
+commands; `bridgectl.py` runs from wherever you unpack it.
+
 ## v0.7.3
 
 Bridge 0.11.3 (`quovybridge.azurecr.io/quovy-bridge@sha256:0bbe905d…`): the same bridge as 0.11.2,

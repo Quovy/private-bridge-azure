@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-INSTALLER_VERSION = "0.7.3"
+INSTALLER_VERSION = "0.8.0"
 GUIDE_DATE = "2 December 2026"
 
 

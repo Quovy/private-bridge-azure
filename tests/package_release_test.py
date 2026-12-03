@@ -147,7 +147,7 @@ class PackageReleaseTest(unittest.TestCase):
         # Dropping either pair breaks a link: older guides name the version, the web app names latest.
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
         create = workflow[workflow.index("gh release create"):]
-        create = create[: create.index("\n\n")]
+        create = create.split("\n\n")[0]
         for asset in (
             'dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip ',
             'dist/quovy-private-bridge-"$GITHUB_REF_NAME".zip.sha256',

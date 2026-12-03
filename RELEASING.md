@@ -162,13 +162,13 @@ for once it is published (step 3).
         apps/web/src/features/bridges/bridge-image.ts
       ```
 
-## 4. First release from the public repository
+## 4. The Deploy to Azure button
 
-- [ ] The last job step checks that `infra/main.json` and
+- [ ] Right after the main and CI gate, the job checks that `infra/main.json` and
       `infra/createUiDefinition.json` are served from `raw.githubusercontent.com` at
-      the tag, which the portal's Deploy to Azure button needs. It is still a warning
-      (`continue-on-error`), left from when the repository was private; the repository is
-      public now, so remove `continue-on-error` from that step in the first release from it.
+      the tag, which the portal's Deploy to Azure button needs, and stops before
+      packaging or publishing anything when they are not. Find out why the files did not
+      load, then re-run the job.
 
 ## Rolling back
 
