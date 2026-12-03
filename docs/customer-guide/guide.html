@@ -163,6 +163,10 @@ svg .grid { stroke: var(--border); stroke-width: 1; }
 svg .ma { fill: var(--line); }
 svg .mok { fill: var(--success); }
 svg .mno { fill: var(--destructive); }
+/* A connection is a band drawn once, with a dot at the end that opened it; arrows inside it are messages. */
+svg .pipe { fill: var(--muted); stroke: var(--ring); stroke-width: 1; }
+svg .orig { fill: var(--background); stroke: var(--primary); stroke-width: 2; }
+svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke-linejoin: round; }
 
 /* TOC */
 .toc { margin-top: 14pt; }
@@ -280,7 +284,7 @@ svg .mno { fill: var(--destructive); }
   </ul>
   <figure>
     <span class="fig-label">Figure 1 &middot; The overall picture</span>
-    <svg viewBox="0 0 672 330" role="img" aria-label="Your Azure network holds the bridge, its Key Vault and the systems on the allowlist. The bridge opens the WebSocket, outbound on port 443 to Quovy; Quovy opens nothing toward it. Addresses not on the allowlist are refused.">
+    <svg viewBox="0 0 672 356" role="img" aria-label="Your Azure network holds the bridge, its Key Vault and the systems on the allowlist. One connection joins the bridge and Quovy: a WebSocket the bridge opens, outbound on port 443. Quovy's requests travel to the bridge on it and the results travel back on it; Quovy opens nothing toward the bridge. Addresses not on the allowlist are refused. Legend: a band is a connection, opened at its dot; an arrow inside it is a message, travelling the way it points.">
       <rect class="zc" x="4" y="4" width="440" height="322" rx="10"/>
       <rect class="zqr" x="484" y="4" width="184" height="322" rx="10"/>
       <text class="z" x="20" y="26">YOUR AZURE NETWORK</text>
@@ -308,13 +312,22 @@ svg .mno { fill: var(--destructive); }
       <text class="lab labz okt" x="240" y="40" style="font-weight:500">on the</text>
       <text class="lab labz okt" x="240" y="52" style="font-weight:500">allowlist</text>
       <text class="lab labz not" x="282" y="276" style="font-weight:500">refused</text>
-      <rect class="nq" x="500" y="138" width="152" height="72" rx="8"/>
-      <text class="t m" x="576" y="167">Quovy platform</text><text class="s m" x="576" y="184">bridge.quovy.com</text>
-      <path class="ln" d="M428 174 H497" marker-end="url(#a)" style="stroke-width:1.8"/>
-      <text class="lab m" x="462" y="165" style="font-weight:500">WebSocket</text>
-      <text class="lab m s" x="462" y="190">opened by</text><text class="lab m s" x="462" y="203">the bridge,</text><text class="lab m s" x="462" y="216">outbound 443</text>
+      <rect class="pipe" x="428" y="146" width="92" height="56"/>
+      <rect class="nq" x="520" y="138" width="132" height="72" rx="8"/>
+      <text class="t m" x="586" y="167">Quovy platform</text><text class="s m" x="586" y="184">bridge.quovy.com</text>
+      <circle class="orig" cx="428" cy="174" r="5"/>
+      <text class="lab labp m" x="476" y="161">requests</text>
+      <path class="ln" d="M516 168 H438" marker-end="url(#a)"/>
+      <text class="lab labp m" x="476" y="186">results</text>
+      <path class="ln" d="M436 193 H514" marker-end="url(#a)"/>
+      <text class="lab m" x="474" y="223" style="font-weight:500">WebSocket,</text>
+      <text class="s m" x="474" y="237">opened by</text><text class="s m" x="474" y="250">the bridge,</text><text class="s m" x="474" y="263">outbound 443</text>
       <text class="s m" x="364" y="236">No ingress.</text><text class="s m" x="364" y="250">Only a health port.</text>
-      <text class="s m" x="576" y="236">Never opens a</text><text class="s m" x="576" y="250">connection inward.</text>
+      <text class="s m" x="586" y="236">Never opens a</text><text class="s m" x="586" y="250">connection inward.</text>
+      <rect class="pipe" x="14" y="336" width="38" height="14"/><circle class="orig" cx="14" cy="343" r="4"/>
+      <text class="s" x="62" y="347">A connection, opened at the dot</text>
+      <path class="ln" d="M262 343 H296" marker-end="url(#a)"/>
+      <text class="s" x="306" y="347">A message on it, travelling the way it points</text>
     </svg>
     <figcaption><b>The bridge dials out and reaches only what your allowlist names.</b> A request for any other address is refused inside your network, before anything is sent.</figcaption>
   </figure>
@@ -332,34 +345,33 @@ svg .mno { fill: var(--destructive); }
       <text class="z zq" x="354" y="26">QUOVY</text>
       <rect class="nd" x="40" y="38" width="140" height="34" rx="6"/><text class="t m w" x="110" y="60">Bridge</text>
       <rect class="nq" x="490" y="38" width="140" height="34" rx="6"/><text class="t m" x="560" y="60">bridge.quovy.com</text>
+      <rect class="pipe" x="110" y="84" width="450" height="344"/>
       <line class="life" x1="110" y1="72" x2="110" y2="424"/>
       <line class="life" x1="560" y1="72" x2="560" y2="424"/>
-      <path class="ln" d="M110 104 H557" marker-end="url(#a)"/>
-      <text class="lab m" x="335" y="97" style="font-weight:500">1  Opened by the bridge, outbound 443: HTTPS to bridge.quovy.com</text>
-      <text class="lab m s" x="335" y="119">sends the bridge key and asks to keep the connection open as a WebSocket</text>
+      <circle class="orig" cx="110" cy="104" r="5"/>
+      <path class="ln" d="M117 104 H557" marker-end="url(#a)"/>
+      <text class="lab labp m" x="335" y="97" style="font-weight:500">1  Opened by the bridge, outbound 443: HTTPS to bridge.quovy.com</text>
+      <text class="lab labp m s" x="335" y="119">sends the bridge key and asks to keep the connection open as a WebSocket</text>
       <rect class="n" x="440" y="130" width="220" height="56" rx="6"/>
       <text class="s" x="452" y="147"><tspan class="t" style="font-size:11px;fill:var(--foreground)">2</tspan>  Checks the key's hash,</text>
       <text class="s" x="466" y="161">the workspace IP allowlist, and</text>
       <text class="s" x="466" y="175">that private bridges are on</text>
-      <rect class="frame" x="14" y="196" width="644" height="232" rx="8" style="stroke-dasharray:6 3"/>
-      <rect x="452" y="189" width="200" height="16" rx="4" style="fill:var(--quovy-subtle);stroke:var(--ring)"/>
-      <text class="s m" x="552" y="201" style="fill:var(--foreground)">on the WebSocket the bridge opened</text>
       <path class="ln" d="M110 214 H557" marker-end="url(#a)"/>
-      <text class="lab m" x="335" y="207" style="font-weight:500">3  Introduces itself, within 10 s</text>
-      <text class="lab m s" x="335" y="229">its version, what it can reach, and its allowlist</text>
+      <text class="lab labp m" x="335" y="207" style="font-weight:500">3  Introduces itself, within 10 s</text>
+      <text class="lab labp m s" x="335" y="229">its version, what it can reach, and its allowlist</text>
       <path class="ln" d="M560 256 H113" marker-end="url(#a)"/>
-      <text class="lab m" x="335" y="249" style="font-weight:500">4  Accepts: requests can start</text>
+      <text class="lab labp m" x="335" y="249" style="font-weight:500">4  Accepts: requests can start</text>
       <rect class="frame" x="24" y="276" width="624" height="74" rx="6"/>
       <rect x="24" y="276" width="78" height="18" rx="4" style="fill:var(--muted);stroke:var(--ring)"/>
       <text class="s m" x="63" y="289" style="fill:var(--foreground)">every 30 s</text>
       <path class="ln" d="M560 314 H113" marker-end="url(#a)"/>
-      <text class="lab m" x="335" y="307" style="font-weight:500">5  Ping: Quovy also rechecks the key and the workspace rules</text>
+      <text class="lab labp m" x="335" y="307" style="font-weight:500">5  Ping: Quovy also rechecks the key and the workspace rules</text>
       <path class="ln" d="M110 340 H557" marker-end="url(#a)"/>
-      <text class="lab m" x="335" y="334" style="font-weight:500">The bridge answers, so Quovy knows it is still there</text>
-      <text class="s m" x="336" y="368">Silent for 75 s: either side drops it. The bridge redials after 1 s, doubling to 30 s.</text>
+      <text class="lab labp m" x="335" y="334" style="font-weight:500">The bridge answers, so Quovy knows it is still there</text>
+      <text class="s m labp" x="336" y="368">Silent for 75 s: either side drops it. The bridge redials after 1 s, doubling to 30 s.</text>
       <path class="lno" d="M560 398 H113" marker-end="url(#no)"/>
-      <text class="lab m not" x="335" y="391" style="font-weight:500">Refused: the connection closes with a reason the bridge logs</text>
-      <text class="lab m s" x="335" y="414">key revoked, private bridges off, or 50 failed keys in 15 min</text>
+      <text class="lab labp m not" x="335" y="391" style="font-weight:500">Refused: the connection closes with a reason the bridge logs</text>
+      <text class="lab labp m s" x="335" y="414">key revoked, private bridges off, or 50 failed keys in 15 min</text>
     </svg>
     <figcaption><b>Every 30 seconds Quovy re-checks the key and the workspace rules.</b> Revoking the key or turning the feature off ends the connection within that window.</figcaption>
   </figure>
@@ -408,7 +420,7 @@ svg .mno { fill: var(--destructive); }
   </div>
   <figure>
     <span class="fig-label">Figure 3 &middot; One call, end to end</span>
-    <svg viewBox="0 0 672 330" role="img" aria-label="Sequence: over the WebSocket the bridge opened, outbound on port 443, Quovy sends a request frame; the bridge checks the address against the allowlist and adds credentials from your Key Vault; the bridge calls the allowed system; the response returns to the bridge; the bridge replies to Quovy. A request for an address not on the allowlist is refused and nothing is sent.">
+    <svg viewBox="0 0 672 330" role="img" aria-label="Sequence. The bridge has opened a WebSocket to Quovy, outbound on port 443, and holds it open; every message between them travels on it. 1: Quovy sends a request frame to the bridge on it; the bridge checks the address against the allowlist and adds credentials from your Key Vault; the bridge opens its own connection to the allowed system and makes the call; the answer returns to the bridge on that connection; the bridge sends the result to Quovy on the WebSocket. A request for an address not on the allowlist is refused and nothing is sent.">
       <rect class="zc" x="4" y="4" width="416" height="322" rx="10"/>
       <rect class="zqr" x="424" y="4" width="244" height="322" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
@@ -416,27 +428,30 @@ svg .mno { fill: var(--destructive); }
       <rect class="n" x="20" y="38" width="130" height="34" rx="6"/><text class="t m" x="85" y="60">Allowed system</text>
       <rect class="nd" x="230" y="38" width="130" height="34" rx="6"/><text class="t m w" x="295" y="60">Bridge</text>
       <rect class="nq" x="490" y="38" width="150" height="34" rx="6"/><text class="t m" x="565" y="60">Quovy agent</text>
-      <path class="ln" d="M360 55 H487" marker-end="url(#a)" style="stroke-width:1.8"/>
-      <text class="s m" x="424" y="48">opened by the bridge</text><text class="s m" x="424" y="69">outbound 443</text>
+      <rect class="pipe" x="295" y="78" width="270" height="238"/>
+      <rect class="pipe" x="85" y="194" width="210" height="68"/>
       <line class="life" x1="85" y1="72" x2="85" y2="316"/>
       <line class="life" x1="295" y1="72" x2="295" y2="316"/>
       <line class="life" x1="565" y1="72" x2="565" y2="316"/>
-      <path class="ln" d="M565 100 H298" marker-end="url(#a)"/>
-      <text class="lab m" x="431" y="93" style="font-weight:500">1  Sends a request frame on that WebSocket</text>
-      <text class="lab m s" x="431" y="115">for example a SQL query</text>
+      <circle class="orig" cx="295" cy="86" r="5"/>
+      <text class="s m" x="431" y="91">WebSocket, opened by the bridge, outbound 443</text>
+      <path class="ln" d="M565 112 H305" marker-end="url(#a)"/>
+      <text class="lab labp m" x="431" y="106" style="font-weight:500">1  Sends a request frame on it</text>
+      <text class="lab labp m s" x="431" y="124">for example a SQL query</text>
       <rect class="n" x="196" y="128" width="198" height="58" rx="6"/>
       <text class="s" x="208" y="145"><tspan class="t" style="font-size:11px;fill:var(--foreground)">2</tspan>  Address on the allowlist?</text>
       <text class="s" x="222" y="160">Adds credentials from your</text>
       <text class="s" x="222" y="174">Key Vault; Quovy never sees them</text>
-      <path class="ln" d="M295 212 H88" marker-end="url(#a)"/>
-      <text class="lab e" x="283" y="205" style="font-weight:500">3  Makes the call</text>
-      <text class="lab e s" x="283" y="227">HTTPS, MySQL with TLS, SMB</text>
+      <circle class="orig" cx="295" cy="212" r="5"/>
+      <path class="ln" d="M288 212 H88" marker-end="url(#a)"/>
+      <text class="lab labp e" x="278" y="205" style="font-weight:500">3  Makes the call</text>
+      <text class="lab labp e s" x="283" y="227">HTTPS, MySQL with TLS, SMB</text>
       <path class="ln" d="M85 250 H292" marker-end="url(#a)"/>
-      <text class="lab" x="97" y="244" style="font-weight:500">4  The answer</text>
-      <path class="ln" d="M295 272 H562" marker-end="url(#a)"/>
-      <text class="lab m" x="428" y="266" style="font-weight:500">5  Sends the result back on it</text>
-      <path class="lno" d="M295 304 H562" marker-end="url(#no)"/>
-      <text class="lab m not" x="428" y="298" style="font-weight:500">or: not on the allowlist, refused, nothing sent</text>
+      <text class="lab labp" x="97" y="244" style="font-weight:500">4  The answer</text>
+      <path class="ln" d="M302 272 H562" marker-end="url(#a)"/>
+      <text class="lab labp m" x="428" y="266" style="font-weight:500">5  Sends the result back on it</text>
+      <path class="lno" d="M302 304 H562" marker-end="url(#no)"/>
+      <text class="lab labp m not" x="428" y="298" style="font-weight:500">or: not on the allowlist, refused, nothing sent</text>
     </svg>
     <figcaption><b>The allowlist check and the credentials both stay on your side.</b> Quovy sends the request; the bridge decides whether it goes anywhere.</figcaption>
   </figure>
@@ -453,32 +468,40 @@ svg .mno { fill: var(--destructive); }
   <p class="lede">A file fetch streams the file through the bridge. Quovy's request says how the bytes come back: in 1 MiB chunks on the WebSocket, or streamed by HTTPS straight to Quovy storage through <code>bridge.quovy.com</code>.</p>
   <figure>
     <span class="fig-label">Figure 4 &middot; The large-file download path</span>
-    <svg viewBox="0 0 672 290" role="img" aria-label="The bridge has opened a WebSocket, outbound on port 443, to Quovy; Quovy asks for a file with a frame on it. The bridge reads it from an allowed file source and either returns it in 1 MiB chunks on the WebSocket or streams it by HTTPS POST to bridge.quovy.com, signed in with the bridge key, into Quovy storage.">
-      <rect class="zc" x="4" y="4" width="430" height="282" rx="10"/>
-      <rect class="zqr" x="438" y="4" width="230" height="282" rx="10"/>
+    <svg viewBox="0 0 672 342" role="img" aria-label="Three connections, each opened by the bridge. 1: the bridge opens a WebSocket to Quovy, outbound on port 443, and holds it open. 1a: Quovy asks for a file with a frame on that WebSocket. 2: the bridge opens a connection to an allowed file source and reads the file as a stream. Then either 3a: the bridge sends the file back on the same WebSocket in 1 MiB chunks; or 3b: the bridge opens an HTTPS POST to bridge.quovy.com, outbound on port 443, signed in with the bridge key, and streams the file into Quovy storage. Legend: a band is a connection, opened at its dot; an arrow inside it is a message, travelling the way it points.">
+      <rect class="zc" x="4" y="4" width="420" height="312" rx="10"/>
+      <rect class="zqr" x="428" y="4" width="240" height="312" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
-      <text class="z zq" x="454" y="26">QUOVY</text>
-      <rect class="n" x="20" y="118" width="150" height="56" rx="6"/><text class="t m" x="95" y="142">File source</text><text class="s m" x="95" y="158">Azure Files, HTTPS, SMB</text>
-      <rect class="nd" x="250" y="118" width="130" height="56" rx="8"/><text class="t m w" x="315" y="150">Bridge</text>
-      <rect class="nq" x="476" y="44" width="176" height="56" rx="6"/><text class="t m" x="564" y="68">Quovy</text><text class="s m" x="564" y="84">on the bridge's WebSocket</text>
-      <rect class="nq" x="476" y="196" width="176" height="56" rx="6"/><text class="t m" x="564" y="220">Quovy storage</text><text class="s m" x="564" y="236">via bridge.quovy.com</text>
-      <path class="ln" d="M384 124 L473 66" marker-end="url(#a)" style="stroke-width:1.8"/>
-      <text class="lab e" x="426" y="52" style="font-weight:500">WebSocket opened by the bridge,</text>
-      <text class="lab e s" x="426" y="66">outbound 443</text>
-      <text class="lab e" x="426" y="82" style="font-weight:500">1  Quovy asks for a file on it</text>
-      <path class="ln" d="M170 146 H246" marker-end="url(#a)"/>
-      <text class="lab m" x="208" y="138" style="font-weight:500">2  Reads it</text>
-      <text class="lab m s" x="208" y="161">as a stream</text>
-      <path class="ln" d="M380 138 L473 86" marker-end="url(#a)"/>
-      <text class="lab labq" x="446" y="128" style="font-weight:500">3a  Sends it back in 1 MiB</text>
-      <text class="lab labq s" x="446" y="142">chunks on the WebSocket</text>
-      <path class="lok" d="M380 160 L473 214" marker-end="url(#ok)"/>
-      <text class="lab labq" x="446" y="162" style="font-weight:500">3b  Or streams it by HTTPS</text>
-      <text class="lab labq s" x="446" y="176">to Quovy storage, signed</text>
-      <text class="lab labq s" x="446" y="189">in with the bridge key</text>
-      <text class="s" x="20" y="270">Up to 256 MiB and 120 s per file. Only addresses on the allowlist.</text>
+      <text class="z zq" x="444" y="26">QUOVY</text>
+      <rect class="pipe" x="306" y="60" width="198" height="64"/>
+      <rect class="pipe" x="126" y="126" width="98" height="52"/>
+      <rect class="pipe" x="306" y="192" width="198" height="56"/>
+      <rect class="n" x="20" y="122" width="110" height="60" rx="6"/><text class="t m" x="75" y="144">File source</text><text class="s m" x="75" y="159">Azure Files,</text><text class="s m" x="75" y="172">HTTPS, SMB</text>
+      <rect class="nd" x="220" y="56" width="92" height="196" rx="8"/><text class="t m w" x="266" y="158">Bridge</text>
+      <rect class="nq" x="500" y="56" width="156" height="72" rx="6"/><text class="t m" x="578" y="88">Quovy</text><text class="s m" x="578" y="104">bridge.quovy.com</text>
+      <rect class="nq" x="500" y="188" width="156" height="64" rx="6"/><text class="t m" x="578" y="216">Quovy storage</text><text class="s m" x="578" y="232">via bridge.quovy.com</text>
+      <circle class="orig" cx="312" cy="92" r="5"/>
+      <circle class="orig" cx="220" cy="152" r="5"/>
+      <circle class="orig" cx="312" cy="220" r="5"/>
+      <text class="lab m" x="408" y="49" style="font-weight:500">1  WebSocket, opened by the bridge, outbound 443</text>
+      <path class="ln" d="M497 88 H320" marker-end="url(#a)"/>
+      <text class="lab labp m" x="408" y="81" style="font-weight:500">1a  Quovy asks for a file</text>
+      <path class="ln" d="M320 114 H497" marker-end="url(#a)"/>
+      <text class="lab labp m" x="408" y="107" style="font-weight:500">3a  The file, in 1 MiB chunks</text>
+      <text class="lab labz m" x="174" y="117" style="font-weight:500">2  Reads the file</text>
+      <path class="ln" d="M130 152 H210" marker-end="url(#a)"/>
+      <text class="s m labz" x="174" y="196">as a stream</text>
+      <path class="ln" d="M320 230 H497" marker-end="url(#a)"/>
+      <text class="lab labp m" x="408" y="222" style="font-weight:500">the file, as one stream</text>
+      <text class="lab m" x="408" y="267" style="font-weight:500">3b  Or HTTPS POST, opened by the bridge, outbound 443</text>
+      <text class="s m" x="408" y="281">signed in with the bridge key, into Quovy storage</text>
+      <text class="s" x="20" y="302">Up to 256 MiB and 120 s per file. Only addresses on the allowlist.</text>
+      <rect class="pipe" x="14" y="324" width="38" height="14"/><circle class="orig" cx="14" cy="331" r="4"/>
+      <text class="s" x="62" y="335">A connection, opened at the dot</text>
+      <path class="ln" d="M262 331 H296" marker-end="url(#a)"/>
+      <text class="s" x="306" y="335">A message on it, travelling the way it points</text>
     </svg>
-    <figcaption><b>Large file bodies go by HTTPS to Quovy storage.</b> They use the same outbound route and host as the WebSocket, so no extra firewall rule is needed.</figcaption>
+    <figcaption><b>Large file bodies go by HTTPS to Quovy storage, on a connection the bridge opens.</b> They use the same outbound route and host as the WebSocket, so no extra firewall rule is needed.</figcaption>
   </figure>
 </section>
 
@@ -487,30 +510,41 @@ svg .mno { fill: var(--destructive); }
   <p class="lede">An agent can work on a Windows desktop in your network over the Remote Desktop protocol. The bridge carries the session but cannot read it.</p>
   <figure>
     <span class="fig-label">Figure 5 &middot; The remote desktop path</span>
-    <svg viewBox="0 0 672 270" role="img" aria-label="Two connections, both opened by the bridge, outbound on port 443. On the WebSocket the bridge already holds, Quovy sends a tunnel_request frame. The bridge checks the rdp allowlist entry, opens TCP to the Windows desktop on port 3389, and opens a second outbound WebSocket to Quovy at the path named in the request. Remote Desktop's own TLS runs end to end between Quovy's agent sandbox and the desktop; the bridge copies ciphertext.">
+    <svg viewBox="0 0 672 296" role="img" aria-label="Three connections, each opened by the bridge; nothing is opened toward your network. 1: on the WebSocket the bridge already holds, outbound on port 443, Quovy sends a tunnel_request frame to the bridge. 2: the bridge checks the rdp allowlist entry and opens TCP to the Windows desktop on port 3389. 3: the bridge opens a second WebSocket to Quovy, outbound on port 443, at the path named in the request; the session travels both ways on it and on the TCP connection. 4: Remote Desktop's own TLS runs end to end between Quovy's agent sandbox and the desktop; the bridge copies ciphertext. Legend: a band is a connection, opened at its dot; an arrow inside it is a message, travelling the way it points.">
       <rect class="zc" x="4" y="4" width="420" height="262" rx="10"/>
       <rect class="zqr" x="428" y="4" width="240" height="262" rx="10"/>
       <text class="z" x="20" y="26">YOUR NETWORK</text>
       <text class="z zq" x="444" y="26">QUOVY</text>
       <path class="lok" d="M85 74 H576" style="stroke-width:2.5"/>
-      <path class="lok" d="M85 74 V146 M576 74 V172" style="stroke-dasharray:3 3"/>
+      <path class="lok" d="M85 74 V146 M576 74 V100" style="stroke-dasharray:3 3"/>
       <text class="lab m okt" x="322" y="64" style="font-weight:600">4  Remote Desktop's TLS, end to end: the bridge copies ciphertext</text>
+      <rect class="pipe" x="150" y="160" width="80" height="36"/>
+      <rect class="pipe" x="326" y="106" width="180" height="54"/>
+      <rect class="pipe" x="326" y="180" width="192" height="44"/>
       <rect class="n" x="20" y="150" width="130" height="56" rx="6"/><text class="t m" x="85" y="174">Windows desktop</text><text class="s m" x="85" y="190">port 3389</text>
-      <rect class="nd" x="228" y="150" width="120" height="56" rx="8"/><text class="t m w" x="288" y="182">Bridge</text>
-      <rect class="nq" x="500" y="110" width="152" height="128" rx="8"/><text class="t m" x="576" y="130">Quovy</text>
-      <rect class="n" x="512" y="176" width="128" height="48" rx="6"/><text class="t m" x="576" y="196">Agent sandbox</text><text class="s m" x="576" y="212">RDP client</text>
-      <path class="ln" d="M150 178 H225" marker-start="url(#a)" marker-end="url(#a)"/>
-      <text class="lab m" x="188" y="170" style="font-weight:500">2  Connects</text>
-      <path class="ln" d="M351 160 H497" marker-end="url(#a)" style="stroke-width:1.8"/>
-      <text class="lab m s" x="424" y="118">WebSocket opened by</text>
-      <text class="lab m s" x="424" y="131">the bridge, outbound 443</text>
-      <text class="lab m" x="424" y="152" style="font-weight:500">1  tunnel_request on it</text>
-      <path class="ln" d="M348 194 H509" marker-end="url(#a)" style="stroke-width:1.8"/>
-      <text class="lab m" x="424" y="212" style="font-weight:500">3  Second WebSocket,</text>
-      <text class="lab m s" x="424" y="226">opened by the bridge, 443</text>
+      <rect class="nd" x="226" y="104" width="100" height="132" rx="8"/><text class="t m w" x="276" y="174">Bridge</text>
+      <rect class="nq" x="500" y="100" width="152" height="138" rx="8"/><text class="t m" x="576" y="132">Quovy</text>
+      <rect class="n" x="512" y="176" width="128" height="52" rx="6"/><text class="t m" x="576" y="198">Agent sandbox</text><text class="s m" x="576" y="214">RDP client</text>
+      <circle class="orig" cx="226" cy="178" r="5"/>
+      <circle class="orig" cx="326" cy="133" r="5"/>
+      <circle class="orig" cx="326" cy="202" r="5"/>
+      <text class="lab labz m" x="190" y="152" style="font-weight:500">2  Opens TCP</text>
+      <path class="ln" d="M218 171 H156" marker-end="url(#a)"/>
+      <path class="ln" d="M156 186 H218" marker-end="url(#a)"/>
+      <text class="lab m s" x="414" y="99">WebSocket, opened by the bridge, 443</text>
+      <text class="lab labp m" x="414" y="133" style="font-weight:500">1  tunnel_request</text>
+      <path class="ln" d="M497 145 H336" marker-end="url(#a)"/>
+      <text class="lab labp m" x="420" y="198" style="font-weight:500">the session, both ways</text>
+      <path class="ln" d="M336 206 H508" marker-end="url(#a)"/>
+      <path class="ln" d="M508 216 H336" marker-end="url(#a)"/>
+      <text class="lab m" x="416" y="242" style="font-weight:500">3  Second WebSocket,</text><text class="s m" x="416" y="256">opened by the bridge, 443</text>
       <text class="s" x="20" y="234">On the allowlist as rdp://host[:port].</text><text class="s" x="20" y="250">Nothing is opened toward your network.</text>
+      <rect class="pipe" x="14" y="278" width="38" height="14"/><circle class="orig" cx="14" cy="285" r="4"/>
+      <text class="s" x="62" y="289">A connection, opened at the dot</text>
+      <path class="ln" d="M262 285 H296" marker-end="url(#a)"/>
+      <text class="s" x="306" y="289">A message on it, travelling the way it points</text>
     </svg>
-    <figcaption><b>Both connections are opened by the bridge: the one it always holds, and a second for each session.</b> Remote Desktop's own encryption runs between Quovy's agent sandbox and your desktop.</figcaption>
+    <figcaption><b>Every connection is opened by the bridge: the WebSocket it always holds, a second one for each session, and TCP to the desktop.</b> Remote Desktop's own encryption runs between Quovy's agent sandbox and your desktop.</figcaption>
   </figure>
   <ul>
     <li><strong>Every connection starts at the bridge.</strong> Quovy sends a <code>tunnel_request</code> frame on the WebSocket the bridge already holds. The bridge checks the address against the allowlist, opens TCP to the desktop, then opens a second outbound WebSocket to <code>bridge.quovy.com:443</code> at the <code>tunnelPath</code> named in that request. Quovy never opens a connection toward the bridge, so no feature needs an inbound firewall rule.</li>
