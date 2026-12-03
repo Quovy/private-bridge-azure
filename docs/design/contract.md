@@ -151,7 +151,7 @@ The bridge only connects out. A firewall in front of the bridge subnet must allo
 | Azure Monitor | Container Apps logs to the workspace | always |
 | `mcr.microsoft.com`, `*.data.mcr.microsoft.com` | Container Apps system containers | always |
 | Datadog intake for your site (for example `*.datadoghq.com`) | Agent metrics | `datadogAgent` or a stored Datadog key |
-| `tuf-repo-cdn.sigstore.dev` | `cosign verify`'s trust root, from where `bridgectl` runs | install and upgrade, not the bridge subnet |
+| `tuf-repo-cdn.sigstore.dev` | `cosign verify`'s trust root | from where `bridgectl` runs, for install, import and upgrade; from the bridge subnet too with a pull token, since the release import job runs `cosign verify` in the bridge environment |
 
 Microsoft lists the platform's own dependencies for a workload profiles environment in
 [Securing a virtual network in Azure Container Apps](https://learn.microsoft.com/azure/container-apps/firewall-integration),

@@ -441,6 +441,9 @@ makes. Its password stays inside the job's container: `az acr import` takes it a
 argument there, and every line the job logs has it removed. Quovy moving `stable` to a
 signed digest is a release reaching your registry; with `autoUpgrade` it is also that
 release running, so leave `autoUpgrade` off where a person must approve each change.
+The job runs in the bridge's Container Apps environment, so the bridge subnet needs outbound
+HTTPS to Quovy's registry and to Sigstore's `tuf-repo-cdn.sigstore.dev`, which `cosign verify`
+reads its trust root from ([docs/design/contract.md](docs/design/contract.md#egress)).
 
 ## Audit
 
