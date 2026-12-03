@@ -5,9 +5,8 @@ release notes on GitHub carry the digest, signing identity and `cosign verify` c
 
 ## Unreleased
 
-- Docs: with a pull token the bridge subnet also needs outbound HTTPS to `tuf-repo-cdn.sigstore.dev`,
-  since the release import job runs `cosign verify` there (contract egress table, customer guide,
-  SECURITY.md). Earlier docs said it was needed only from where `bridgectl` runs.
+- Docs: with a pull token the bridge subnet also needs outbound HTTPS to `tuf-repo-cdn.sigstore.dev`
+  (the release import job runs `cosign verify` there). Earlier docs said only where `bridgectl` runs.
 
 ## v0.8.0
 

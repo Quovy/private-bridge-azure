@@ -755,7 +755,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <tr><td>Azure Monitor</td><td>Logs to your workspace</td><td>Always</td></tr>
       <tr><td><code>mcr.microsoft.com</code>, <code>*.data.mcr.microsoft.com</code></td><td>Container Apps system containers</td><td>Always</td></tr>
       <tr><td>Datadog intake for the site (<code>*.datadoghq.com</code>)</td><td>Health metrics</td><td>When the agent is on</td></tr>
-      <tr><td><code>tuf-repo-cdn.sigstore.dev</code></td><td>Signature check trust root</td><td>From where you run <code>bridgectl.py</code>; from the subnet too with a pull token (the release import job checks signatures there)</td></tr>
+      <tr><td><code>tuf-repo-cdn.sigstore.dev</code></td><td>Signature check trust root</td><td>Where you run <code>bridgectl.py</code>; also the bridge subnet with a pull token (release import job)</td></tr>
     </tbody>
   </table>
   <p>In a network security group of your own, these service tags cover the Azure destinations on TCP 443: <code>AzureContainerRegistry.EastUS2</code>, <code>Storage.EastUS2</code>, <code>AzureActiveDirectory</code>, <code>AzureKeyVault</code>, <code>AzureMonitor</code>, <code>MicrosoftContainerRegistry</code> and <code>AzureFrontDoor.FirstParty</code>. The addresses of <code>bridge.quovy.com</code> change, so allow it by name on a firewall. Do not deny Azure DNS (<code>168.63.129.16</code>).</p>
