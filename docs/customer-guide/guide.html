@@ -284,7 +284,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
   </ul>
   <figure>
     <span class="fig-label">Figure 1 &middot; The overall picture</span>
-    <svg viewBox="0 0 672 356" role="img" aria-label="Your Azure network holds the bridge, its Key Vault and the systems on the allowlist. One connection joins the bridge and Quovy: a WebSocket the bridge opens, outbound on port 443. Quovy's requests travel to the bridge on it and the results travel back on it; Quovy opens nothing toward the bridge. The bridge also opens each connection to the systems on the allowlist and to its Key Vault; nothing in your network opens a connection to the bridge. Addresses not on the allowlist are refused and no connection is opened. Legend: a band is a connection, opened at its dot; an arrow inside it is a message, travelling the way it points.">
+    <svg viewBox="0 0 672 356" role="img" aria-label="Your Azure network holds the bridge, its Key Vault and the systems on the allowlist. One connection joins the bridge and Quovy: a WebSocket the bridge opens, outbound on port 443. Quovy's requests travel to the bridge on it and the results travel back on it; Quovy opens nothing toward the bridge. Addresses not on the allowlist are refused. Legend: a band is a connection, opened at its dot; an arrow inside it is a message, travelling the way it points.">
       <rect class="zc" x="4" y="4" width="440" height="322" rx="10"/>
       <rect class="zqr" x="484" y="4" width="184" height="322" rx="10"/>
       <text class="z" x="20" y="26">YOUR AZURE NETWORK</text>
@@ -302,15 +302,13 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <rect class="nd" x="300" y="138" width="128" height="72" rx="8"/>
       <text class="t m w" x="364" y="164">Quovy bridge</text><text class="m ws" x="364" y="181">container app</text><text class="m ws" x="364" y="196">2 replicas</text>
       <g>
-        <path class="lok" d="M300 148 L234 62" marker-end="url(#ok)"/>
-        <path class="lok" d="M300 160 L234 110" marker-end="url(#ok)"/>
-        <path class="lok" d="M300 172 L234 158" marker-end="url(#ok)"/>
-        <path class="lok" d="M300 184 L234 206" marker-end="url(#ok)"/>
-        <path class="lok" d="M300 196 L234 254" marker-end="url(#ok)"/>
-        <path class="lno" d="M300 206 L234 298" marker-end="url(#no)"/>
+        <path class="lok" d="M300 166 L234 62" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 170 L234 110" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 174 L234 158" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 178 L234 206" marker-end="url(#ok)"/>
+        <path class="lok" d="M300 182 L234 254" marker-end="url(#ok)"/>
+        <path class="lno" d="M300 196 L234 298" marker-end="url(#no)"/>
       </g>
-      <circle class="orig" cx="300" cy="148" r="4"/><circle class="orig" cx="300" cy="160" r="4"/><circle class="orig" cx="300" cy="172" r="4"/><circle class="orig" cx="300" cy="184" r="4"/><circle class="orig" cx="300" cy="196" r="4"/>
-      <circle class="orig" cx="364" cy="138" r="4"/>
       <text class="lab labz okt" x="240" y="40" style="font-weight:500">on the</text>
       <text class="lab labz okt" x="240" y="52" style="font-weight:500">allowlist</text>
       <text class="lab labz not" x="282" y="276" style="font-weight:500">refused</text>
