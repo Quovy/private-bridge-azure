@@ -1,0 +1,34 @@
+# .github/workflows/bot-approve-review-wake.yml
+#
+# Secret-free relay: a pull_request_review run uses the PR's own copy of a
+# workflow file and refs/pull/<n>/merge, so it can neither be trusted with
+# QUOVY_BOT_PRIVATE_KEY nor enter the main-only `quovy-bot` environment.
+# This run's completion wakes bot-approve.yml through
+# workflow_run, which runs main's copy with the key.
+#
+# Keep it secret-free and permission-free: a PR branch can rewrite it.
+name: Bot Approve Review Wake
+
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+jobs:
+  wake:
+    name: Wake bot approval
+    # Skipped runs conclude `skipped`; bot-approve only acts on `success`.
+    # quovy-bot's own reviews would otherwise loop.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.review.user.login != 'quovy-bot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Record the review
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          STATE: ${{ github.event.review.state }}
+        run: |
+          echo "Review ${STATE} on PR #${PR}; bot-approve.yml evaluates it via workflow_run."

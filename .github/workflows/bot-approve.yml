@@ -1,0 +1,166 @@
+# .github/workflows/bot-approve.yml
+#
+# Approve an open PR as quovy-bot when every other check is green and the
+# review is clean (no unresolved threads, no outstanding CHANGES_REQUESTED).
+# Does NOT merge.
+#
+# Gate is the checks named in UMBRELLA_CHECKS below. Keep them in sync with
+# the jobs of the `CI` workflow.
+#
+# workflow_run only on `CI`; its completion is the final CI result.
+# Do not add this workflow to the main ruleset.
+#
+# workflow_run / check_run (never pull_request or pull_request_review):
+# both run the PR's own copy of this file, letting any pushable branch
+# mint the bot token or rewrite the approval script. The key lives in the
+# main-only `quovy-bot` environment, which refuses those refs.
+# A review wakes this through "Bot Approve Review Wake", a secret-free
+# relay, via workflow_run. Every event run checks out default_branch.
+#
+# check_run and the review relay are what wake this promptly when a
+# reviewer bot (Cursor Bugbot / Devin) finishes. The 15-minute sweep
+# stays because resolving the last review thread emits none of these.
+#
+# Required secrets:
+#   QUOVY_BOT_PRIVATE_KEY — quovy-bot GitHub App private key (App ID 3567342),
+#                           in the `quovy-bot` environment
+#
+# Optional secrets:
+#   SLACK_CI_WEBHOOK_URL  — failure ping
+name: Bot Approve
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Bot Approve Review Wake
+    types: [completed]
+  # Reviewer-bot wakeups: Bugbot stamps a check run, Devin submits a
+  # review (via the relay above). Without these the PR waits for the next sweep.
+  check_run:
+    types: [completed]
+  schedule:
+    # Thread resolution emits no workflow event Actions can subscribe to —
+    # `pull_request_review_thread` is a webhook event, not an `on:` trigger
+    # (actionlint rejects it, and adding it can invalidate the whole file).
+    # The sweep is the only thing that re-evaluates a PR whose last
+    # unresolved thread just got resolved.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to evaluate (leave empty to sweep all open PRs)"
+        required: false
+
+concurrency:
+  # The job-level `if` is evaluated after the group is claimed, so events
+  # that will be filtered out get an isolated key — otherwise an ignored
+  # check_run would cancel a real evaluation for the same PR.
+  group: >-
+    bot-approve-${{
+      (github.event_name == 'workflow_dispatch' && format('pr-{0}', inputs.pr || 'sweep')) ||
+      (github.event_name == 'schedule' && 'sweep') ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event != 'pull_request_review' ||
+         github.event.workflow_run.conclusion == 'success') &&
+        format('pr-{0}-{1}', github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha, github.event.workflow_run.event)) ||
+      (github.event_name == 'check_run' &&
+        format('sha-{0}', github.event.check_run.head_sha)) ||
+      format('ignored-{0}', github.run_id)
+    }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+  # Nested CheckRun.checkSuite.workflowRun.workflow.name in the GraphQL
+  # rollup requires this. An explicit permissions map denies omitted scopes.
+  actions: read
+
+jobs:
+  approve:
+    name: Bot Approve
+    # secrets is not a legal context in jobs.<id>.if (only github/needs/vars/
+    # inputs). Reading QUOVY_BOT_PRIVATE_KEY here fails the run before any
+    # step starts. The key is a required environment secret; mint fails loudly if
+    # it is missing. Skip CI-on-main / scheduled CodeQL completions — no
+    # open PR to review — and skip fork heads and quovy-bot's own reviews,
+    # which would otherwise loop.
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' &&
+        (github.event.workflow_run.event == 'pull_request' ||
+         github.event.workflow_run.event == 'merge_group' ||
+         (github.event.workflow_run.event == 'pull_request_review' &&
+          github.event.workflow_run.conclusion == 'success')) &&
+        github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'check_run' &&
+        github.event.check_run.name == 'Cursor Bugbot')
+    # `on:` cannot filter check_run by name, so the name lives here and
+    # must track REVIEWER_CHECKS in scripts/ci/bot-approve.sh. Without
+    # the filter every check run on every SHA would wake this workflow.
+    runs-on: ubuntu-latest
+    # Main-only, so a pushed branch cannot read the quovy-bot key.
+    environment: quovy-bot
+    timeout-minutes: 5
+    steps:
+      - name: Mint quovy-bot token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: "3567342"
+          private-key: ${{ secrets.QUOVY_BOT_PRIVATE_KEY }}
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Main only: an untrusted PR can cause every event run.
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Approve if green and clean
+        env:
+          # App token submits the review. github.token reads the check
+          # rollup — installation tokens often lack Checks: Read, which
+          # made both umbrellas look missing (pending=2 forever).
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_READ_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
+          UMBRELLA_CHECKS: "check"
+          REVIEWER_CHECKS: ""
+          REVIEWER_LOGINS: ""
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.event.check_run.pull_requests[0].number || inputs.pr || '' }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.event.check_run.head_sha || '' }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "schedule" ] || { [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -z "${PR_NUMBER}" ]; }; then
+            bash scripts/ci/bot-approve.sh --all
+          elif [ -n "${PR_NUMBER}" ]; then
+            bash scripts/ci/bot-approve.sh --pr "$PR_NUMBER"
+          elif [ -n "${HEAD_SHA}" ]; then
+            bash scripts/ci/bot-approve.sh --sha "$HEAD_SHA"
+          else
+            echo "No PR number or head SHA on this event; nothing to evaluate."
+          fi
+
+      - name: Notify Slack on failure
+        if: failure()
+        env:
+          SLACK_CI_WEBHOOK_URL: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          if [ -z "${SLACK_CI_WEBHOOK_URL}" ]; then
+            echo "SLACK_CI_WEBHOOK_URL not set, skipping Slack notification"
+            exit 0
+          fi
+          jq -n \
+            --arg text ":x: *${WORKFLOW} failed* — <${RUN_URL}|View run>" \
+            '{text: $text}' |
+            curl -s -X POST "$SLACK_CI_WEBHOOK_URL" \
+              -H 'Content-Type: application/json' \
+              -d @-
