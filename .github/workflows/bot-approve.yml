@@ -12,7 +12,7 @@
 #
 # workflow_run / check_run (never pull_request or pull_request_review):
 # both run the PR's own copy of this file, letting any pushable branch
-# mint the bot token or rewrite the approval script. The key lives in the
+# mint the bot token. The key lives in the
 # main-only `quovy-bot` environment, which refuses those refs.
 # A review wakes this through "Bot Approve Review Wake", a secret-free
 # relay, via workflow_run. Every event run checks out default_branch.
@@ -100,7 +100,7 @@ jobs:
       (github.event_name == 'check_run' &&
         github.event.check_run.name == 'Cursor Bugbot')
     # `on:` cannot filter check_run by name, so the name lives here and
-    # must track REVIEWER_CHECKS in scripts/ci/bot-approve.sh. Without
+    # must track REVIEWER_CHECKS in Quovy/quovy-bot scripts/ci/bot-approve.sh. Without
     # the filter every check run on every SHA would wake this workflow.
     runs-on: ubuntu-latest
     # Main-only, so a pushed branch cannot read the quovy-bot key.
@@ -114,11 +114,26 @@ jobs:
           client-id: "3567342"
           private-key: ${{ secrets.QUOVY_BOT_PRIVATE_KEY }}
 
-      - name: Checkout
+      - name: Mint script-source token
+        id: script-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: "3567342"
+          private-key: ${{ secrets.QUOVY_BOT_PRIVATE_KEY }}
+          owner: Quovy
+          repositories: quovy-bot
+          permission-contents: read
+
+      - name: Checkout the shared approver script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Main only: an untrusted PR can cause every event run.
-          ref: ${{ github.event.repository.default_branch }}
+          # Pinned: the script runs with the approver token, so a moving ref
+          # would let a quovy-bot push change what gets approved here.
+          repository: Quovy/quovy-bot
+          ref: 0a0f4e810b2102404bd03738f32e5d964598d4ad
+          token: ${{ steps.script-token.outputs.token }}
+          path: quovy-bot
+          persist-credentials: false
 
       - name: Approve if green and clean
         env:
@@ -138,11 +153,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "schedule" ] || { [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -z "${PR_NUMBER}" ]; }; then
-            bash scripts/ci/bot-approve.sh --all
+            bash quovy-bot/scripts/ci/bot-approve.sh --all
           elif [ -n "${PR_NUMBER}" ]; then
-            bash scripts/ci/bot-approve.sh --pr "$PR_NUMBER"
+            bash quovy-bot/scripts/ci/bot-approve.sh --pr "$PR_NUMBER"
           elif [ -n "${HEAD_SHA}" ]; then
-            bash scripts/ci/bot-approve.sh --sha "$HEAD_SHA"
+            bash quovy-bot/scripts/ci/bot-approve.sh --sha "$HEAD_SHA"
           else
             echo "No PR number or head SHA on this event; nothing to evaluate."
           fi
