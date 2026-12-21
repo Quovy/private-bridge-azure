@@ -6,7 +6,7 @@
       "value": "quovy-bridge"
     },
     "containerImage": {
-      "value": "quovybridge.azurecr.io/quovy-bridge@sha256:0bbe905d0798003e2e6861f7736659e1b7338fc6070c335557a765cb11ab6614"
+      "value": "quovybridge.azurecr.io/quovy-bridge@sha256:2feb72f62e4e4f7936990e3a8be2cb85c7e22675c592ad2c54c13756f37f4d13"
     },
     "datadogAgentImage": {
       "value": "quovybridge.azurecr.io/datadog-agent@sha256:b6a7cecc31e11846421eb6beb107f9c765025dc78d54dd18c625ef8d054750eb"

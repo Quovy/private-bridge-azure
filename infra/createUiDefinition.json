@@ -291,7 +291,7 @@
             "name": "containerImage",
             "type": "Microsoft.Common.TextBox",
             "label": "Container image",
-            "defaultValue": "quovybridge.azurecr.io/quovy-bridge@sha256:0bbe905d0798003e2e6861f7736659e1b7338fc6070c335557a765cb11ab6614",
+            "defaultValue": "quovybridge.azurecr.io/quovy-bridge@sha256:2feb72f62e4e4f7936990e3a8be2cb85c7e22675c592ad2c54c13756f37f4d13",
             "toolTip": "The bridge image, pinned by digest: Quovy's by default, or your registry's copy as bridgectl.py import-image printed it.",
             "constraints": {
               "required": true,
@@ -652,7 +652,7 @@
       "bridgeKey": "[basics('bridgeKey')]",
       "databaseCredentialsStored": "[bool(and(bool(coalesce(basics('showAdvanced'), false)), equals(steps('advanced').databaseCredentialsStored, 'yes')))]",
       "replicas": "[int(basics('replicas'))]",
-      "containerImage": "[if(bool(coalesce(basics('showAdvanced'), false)), steps('advanced').containerImage, 'quovybridge.azurecr.io/quovy-bridge@sha256:0bbe905d0798003e2e6861f7736659e1b7338fc6070c335557a765cb11ab6614')]",
+      "containerImage": "[if(bool(coalesce(basics('showAdvanced'), false)), steps('advanced').containerImage, 'quovybridge.azurecr.io/quovy-bridge@sha256:2feb72f62e4e4f7936990e3a8be2cb85c7e22675c592ad2c54c13756f37f4d13')]",
       "containerRegistryResourceId": "[if(bool(coalesce(basics('showAdvanced'), false)), coalesce(steps('advanced').containerRegistry.id, ''), '')]",
       "datadogAgentImage": "[if(bool(coalesce(basics('showAdvanced'), false)), steps('advanced').datadogAgentImage, 'quovybridge.azurecr.io/datadog-agent@sha256:b6a7cecc31e11846421eb6beb107f9c765025dc78d54dd18c625ef8d054750eb')]",
       "pullToken": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').usePullToken, false))), steps('advanced').pullToken, '')]",
