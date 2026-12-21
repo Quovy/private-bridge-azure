@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shlex
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ import connect_targets
 from bridgectl_fakes import assert_az_accepts
 
 import bridgectl
+from bridgectl_lib import cli
 
 SUBSCRIPTION = "00000000-0000-0000-0000-000000000000"
 VNET_ID = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/rg-network/providers/Microsoft.Network/virtualNetworks/hub-vnet"
@@ -219,6 +221,33 @@ class ConnectTest(unittest.TestCase):
         fake = FakeAzure(existing={"private-endpoints"}, connection="Pending")
         output = run(fake, ["-g", "rg-bridge", "--targets", targets_file([FILES])])
         self.assertIn("Awaiting approval on the target side: files", output)
+
+    def test_next_hint_points_at_bridgectl_connect_with_bridge_flags(self):
+        cases = [
+            ("default discovery", [], "-g rg-bridge", None),
+            ("explicit -g", ["-g", "rg-bridge"], "-g rg-bridge", None),
+            (
+                "explicit --subscription and -g",
+                ["--subscription", SUBSCRIPTION, "-g", "rg-bridge"],
+                f"--subscription {SUBSCRIPTION} -g rg-bridge",
+                SUBSCRIPTION,
+            ),
+        ]
+        for label, extra_args, expected_flags, expected_subscription in cases:
+            with self.subTest(label=label), mock.patch.dict("os.environ", {"AZURE_SUBSCRIPTION_ID": ""}):
+                fake = FakeAzure(existing={"private-endpoints"})
+                output = run(fake, [*extra_args, "--targets", targets_file([FILES])])
+                self.assertIn(
+                    f"Next: connect each target to the bridge with 'bridgectl.py connect <type> {expected_flags}' "
+                    "(grants target access such as storage roles or credentials and adds the address to the allowlist).",
+                    output,
+                )
+                self.assertNotIn("allow add", output)
+                if expected_subscription is None:
+                    self.assertNotIn("--subscription", output)
+                parsed = cli.build_parser().parse_args(["connect", "azure-files", *shlex.split(expected_flags)])
+                self.assertEqual(parsed.resource_group, "rg-bridge")
+                self.assertEqual(parsed.subscription or None, expected_subscription)
 
 
 class RemoveTest(unittest.TestCase):
