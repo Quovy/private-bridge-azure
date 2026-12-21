@@ -25,6 +25,13 @@ class StatusTest(unittest.TestCase):
         self.assertIn("Settings → Private bridges", output)
         self.assertIn("Key              secret version old-version", output)
         self.assertIn("State            running on the stored key with 2 replica(s)", output)
+        self.assertIn("Allowed          2 address(es)", output)
+
+    def test_status_shows_empty_allowlist_as_idle(self):
+        fake = FakeAzure([container_app(key_stored=True, allowed="")])
+        with fake_azure(fake):
+            output = run_main(["status"])
+        self.assertIn("Allowed          none (idle until", output)
 
     def test_an_unreadable_replica_list_is_one_line_and_the_logs_still_print(self):
         fake = FakeAzure([container_app(key_stored=True)])

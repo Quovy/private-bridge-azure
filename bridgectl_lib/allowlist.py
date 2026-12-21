@@ -8,6 +8,7 @@ from . import addresses, azure, containerapp, discovery, logins, release_catalog
 from .constants import (
     ADDRESS_FORMS,
     ALLOWED_ENV_NAME,
+    EMPTY_ALLOWLIST_MIN_BRIDGE_VERSION,
     IDENTITY_SCOPES_ENV_NAME,
     KV_MIN_BRIDGE_VERSION,
     SMB_CREDENTIALS_ENV_NAME,
@@ -27,25 +28,41 @@ def without_address(record, wanted):
     return [address for address in addresses.allowed_addresses(record) if addresses.canonical_address(address) != wanted]
 
 
-def release_support_problem(args, record, scheme, minimum, what):
-    """Why the installed release may not take a scheme:// address, or None when it can."""
+def bridge_version_problem(args, record, minimum, unknown_why, old_why):
+    """Why the installed release may not meet `minimum`, or None when releases.json proves it does."""
     digest = release_catalog.image_digest(record["image"])
     try:
         release = release_catalog.listed_release(digest, args.releases_file)
     except BridgectlError as error:
         return f"bridgectl could not read releases.json to check the installed bridge ({error})"
     if release is None:
-        return (
-            f"the installed image {digest} is not a release in releases.json, so bridgectl cannot tell "
-            f"whether it reads {what}, and a bridge that does not refuses to start with a {scheme}:// address"
-        )
+        return f"the installed image {digest} is not a release in releases.json, so bridgectl cannot tell {unknown_why}"
     bridge = release.get("bridge", "")
     if not re.match(r"^\d+\.\d+\.\d+$", bridge) or release_catalog.parse_version(bridge) < minimum:
-        return (
-            f"release {release.get('version', '?')} runs bridge {bridge or '?'}, which does not read "
-            f"{what} and refuses to start with a {scheme}:// address"
-        )
+        return f"release {release.get('version', '?')} runs bridge {bridge or '?'}, which {old_why}"
     return None
+
+
+def release_support_problem(args, record, scheme, minimum, what):
+    """Why the installed release may not take a scheme:// address, or None when it can."""
+    return bridge_version_problem(
+        args,
+        record,
+        minimum,
+        f"whether it reads {what}, and a bridge that does not refuses to start with a {scheme}:// address",
+        f"does not read {what} and refuses to start with a {scheme}:// address",
+    )
+
+
+def empty_allowlist_problem(args, record):
+    """Why the installed release may not start with an empty allowlist, or None when it can."""
+    return bridge_version_problem(
+        args,
+        record,
+        EMPTY_ALLOWLIST_MIN_BRIDGE_VERSION,
+        "whether it starts with an empty allowlist, and an older bridge refuses to start with one",
+        "refuses to start with an empty allowlist",
+    )
 
 
 # scheme: (first bridge that reads it, what it reads)
@@ -97,7 +114,10 @@ def cmd_allow(args):
     current = addresses.allowed_addresses(record)
     if args.action == "list":
         if not current:
-            print("No addresses are allowed. The bridge refuses to start until 'allow add' gives it one.")
+            print(
+                "No addresses are allowed. The bridge allows no targets until 'allow add' or 'connect' adds one "
+                "(bridges older than 0.11.6 refuse to start without one)."
+            )
         listed = [canonical_or_none(address) for address in current]
         for address, entry in zip(current, listed):
             note = list_note(entry, listed)
@@ -147,14 +167,19 @@ def cmd_allow(args):
         listed = ", ".join(current) or "(none)"
         fail(f"{wanted} is not on the allowlist, so there is nothing to remove. Allowed now: {listed}. Pass one of those exactly.")
     if not remaining and not args.yes:
-        fail(
-            f"{wanted} is the last allowed address. A bridge with an empty allowlist refuses to "
-            "start, so remove it only if you mean to take the bridge offline: re-run with --yes, "
-            "or 'allow add' the replacement first."
-        )
+        problem = empty_allowlist_problem(args, record)
+        if problem:
+            fail(
+                f"{wanted} is the last allowed address, and {problem}. Remove it only if you mean to "
+                "take the bridge offline: re-run with --yes, upgrade first with 'bridgectl.py upgrade', "
+                "or 'allow add' the replacement first."
+            )
     orphaned = []
     containerapp.patch_container_app(azure.access_token(args.subscription), record, lambda fresh: removal_body(fresh, wanted, orphaned))
-    print(f"Removed {wanted}. {len(remaining)} address(es) remain allowed.")
+    if remaining:
+        print(f"Removed {wanted}. {len(remaining)} address(es) remain allowed.")
+    else:
+        print(f"Removed {wanted}. The bridge now allows no targets until 'allow add' or 'connect' adds one.")
     for origin in orphaned:
         print(f"Also removed the identity scope for {origin}, since no allowed address is left under it.")
     print(containerapp.restart_note(record))

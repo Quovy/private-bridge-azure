@@ -213,7 +213,7 @@ class ParametersAndOutputs(unittest.TestCase):
         self.assertEqual(params["vnetAddressPrefix"]["defaultValue"], "10.0.0.0/16")
         self.assertEqual(params["bridgeSubnetPrefix"]["defaultValue"], "10.0.250.0/27")
         self.assertEqual(params["quovyApiUrl"]["defaultValue"], "https://bridge.quovy.com")
-        self.assertNotIn("defaultValue", params["allowedAddresses"])
+        self.assertEqual(params["allowedAddresses"]["defaultValue"], [])
         self.assertFalse(params["allowUnpinnedImage"]["defaultValue"])
         self.assertEqual(params["noProxy"]["defaultValue"], "")
         self.assertEqual(params["replicas"]["defaultValue"], 2)
@@ -259,10 +259,12 @@ class ParametersAndOutputs(unittest.TestCase):
         )
         self.assertIn("variables('validBaseName')", variables["keyVaultName"])
 
-    def test_allowed_addresses_must_not_be_empty(self):
-        # The bridge exits when it may reach nothing, so an empty list would
-        # crash-loop as soon as set-key starts it.
-        self.assertEqual(TEMPLATE["parameters"]["allowedAddresses"]["minLength"], 1)
+    def test_allowed_addresses_may_be_empty(self):
+        # Bridge 0.11.6+ connects idle with an empty allowlist, so the template defaults
+        # allowedAddresses to [] and imposes no minLength.
+        param = TEMPLATE["parameters"]["allowedAddresses"]
+        self.assertEqual(param["defaultValue"], [])
+        self.assertNotIn("minLength", param)
 
     def test_image_must_be_pinned_unless_overridden(self):
         variables = TEMPLATE["variables"]

@@ -139,6 +139,8 @@ CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 KV_MIN_BRIDGE_VERSION = (0, 8, 0)
 # The first bridge that reads Windows file shares; an older one refuses to start with smb://.
 SMB_MIN_BRIDGE_VERSION = (0, 10, 0)
+# The first bridge that connects idle with an empty BRIDGE_ALLOWED_ORIGINS; an older one refuses to start.
+EMPTY_ALLOWLIST_MIN_BRIDGE_VERSION = (0, 11, 6)
 SMB_PORT = 445
 SMB_ADDRESS_RE = re.compile(r"^smb://([^/:?#@\\]+)(?::(\d{1,5}))?/([^?#]*)$", re.IGNORECASE)
 # Windows refuses these in a file or folder name; a control character can split a log line.

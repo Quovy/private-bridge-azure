@@ -178,6 +178,25 @@
             }
           },
           {
+            "name": "addLater",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Add addresses later with bridgectl",
+            "toolTip": "Tick to install the bridge with an empty allowlist. The bridge connects to Quovy idle and refuses every request until you add targets with bridgectl.py connect or bridgectl.py allow add.",
+            "constraints": {
+              "required": false
+            },
+            "visible": true
+          },
+          {
+            "name": "addLaterInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[bool(coalesce(steps('reach').addLater, false))]",
+            "options": {
+              "icon": "Info",
+              "text": "The bridge will install with an empty allowlist, connect to Quovy idle, and refuse every request until you add targets. After deployment, run bridgectl.py connect (or bridgectl.py allow add) to configure what it may reach."
+            }
+          },
+          {
             "name": "addresses",
             "type": "Microsoft.Common.EditableGrid",
             "ariaLabel": "Addresses the bridge may reach",
@@ -208,7 +227,7 @@
                 }
               ]
             },
-            "visible": true
+            "visible": "[not(bool(coalesce(steps('reach').addLater, false)))]"
           }
         ]
       },
@@ -629,7 +648,7 @@
       "virtualNetworkResourceId": "[if(equals(steps('network').networkMode, 'existing'), coalesce(steps('network').virtualNetwork.id, ''), '')]",
       "vnetAddressPrefix": "[if(equals(steps('network').networkMode, 'new'), steps('network').vnetAddressPrefix, '10.0.0.0/16')]",
       "bridgeSubnetPrefix": "[steps('network').bridgeSubnetPrefix]",
-      "allowedAddresses": "[map(steps('reach').addresses, (row) => coalesce(row.address, ''))]",
+      "allowedAddresses": "[if(bool(coalesce(steps('reach').addLater, false)), createArray(), map(steps('reach').addresses, (row) => coalesce(row.address, '')))]",
       "bridgeKey": "[basics('bridgeKey')]",
       "databaseCredentialsStored": "[bool(and(bool(coalesce(basics('showAdvanced'), false)), equals(steps('advanced').databaseCredentialsStored, 'yes')))]",
       "replicas": "[int(basics('replicas'))]",

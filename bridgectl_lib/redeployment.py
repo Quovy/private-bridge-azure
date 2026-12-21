@@ -256,11 +256,6 @@ def cmd_redeploy(args):
             "would drop it. Run 'bridgectl.py set-database-credentials mysql://<host>:<port>' for "
             "one of its servers first: that moves all of them into Key Vault, where redeploy keeps them."
         )
-    if not addresses.allowed_addresses(record):
-        fail(
-            "The bridge allows no addresses, and the template needs at least one. Run "
-            "'bridgectl.py allow add <address>' first: a redeploy keeps the allowlist the bridge runs with."
-        )
     deployment = last_bridge_deployment(args.subscription, record["resourceGroup"])
     datadog_agent = None if args.datadog_agent is None else args.datadog_agent == "on"
     agent_image = None

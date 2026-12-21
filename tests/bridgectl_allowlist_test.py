@@ -28,6 +28,13 @@ from bridgectl_lib import addresses, discovery, errors, release_catalog
 READS_KV = ".".join(str(n) for n in bridgectl.KV_MIN_BRIDGE_VERSION)
 
 
+def run_with_releases(test, fake, releases, *argv):
+    directory = tempfile.TemporaryDirectory()
+    test.addCleanup(directory.cleanup)
+    with fake_azure(fake):
+        return run_main([*argv, "--releases-file", releases_file(directory.name, releases)])
+
+
 class AddressGrammarTest(unittest.TestCase):
     def test_accepts_every_address_the_form_accepts(self):
         for address in VALID_ADDRESSES:
@@ -162,16 +169,46 @@ class AllowTest(unittest.TestCase):
         self.assertIn("https://ims.internal.example.com", str(caught.exception))
         self.assertEqual(fake.requests, [])
 
-    def test_remove_last_address_needs_yes(self):
-        fake = FakeAzure([container_app(allowed="https://ims.internal.example.com")])
-        with fake_azure(fake), self.assertRaises(bridgectl.BridgectlError) as caught:
-            run_main(["allow", "remove", "https://ims.internal.example.com"])
-        self.assertIn("--yes", str(caught.exception))
-        self.assertEqual(fake.requests, [])
+    def test_list_on_empty_allowlist_explains(self):
+        fake = FakeAzure([container_app(allowed="")])
         with fake_azure(fake):
-            run_main(["allow", "remove", "https://ims.internal.example.com", "--yes"])
+            output = run_main(["allow", "list"])
+        self.assertIn("No addresses are allowed", output)
+        self.assertIn("allows no targets", output)
+        self.assertEqual(fake.requests, [])
+
+    def remove_last(self, fake, releases, *flags):
+        return run_with_releases(self, fake, releases, "allow", "remove", "https://ims.internal.example.com", *flags)
+
+    def test_remove_last_address_needs_yes_on_older_bridge(self):
+        fake = FakeAzure([container_app(allowed="https://ims.internal.example.com")])
+        old = [{"version": "0.8.1", "bridge": "0.11.3", "image": IMAGE_A}]
+        with self.assertRaises(bridgectl.BridgectlError) as caught:
+            self.remove_last(fake, old)
+        self.assertIn("--yes", str(caught.exception))
+        self.assertIn("refuses to start with an empty allowlist", str(caught.exception))
+        self.assertEqual(fake.requests, [])
+        output = self.remove_last(fake, old, "--yes")
         env = patched_env(fake)
         self.assertEqual(env["BRIDGE_ALLOWED_ORIGINS"], "")
+        self.assertIn("allows no targets", output)
+
+    def test_remove_last_address_needs_yes_on_unknown_digest(self):
+        fake = FakeAzure([container_app(allowed="https://ims.internal.example.com")])
+        with self.assertRaises(bridgectl.BridgectlError) as caught:
+            self.remove_last(fake, RELEASES)
+        self.assertIn("--yes", str(caught.exception))
+        self.assertIn("is not a release in releases.json", str(caught.exception))
+        self.assertEqual(fake.requests, [])
+        self.remove_last(fake, RELEASES, "--yes")
+        self.assertEqual(patched_env(fake)["BRIDGE_ALLOWED_ORIGINS"], "")
+
+    def test_remove_last_address_succeeds_without_yes_on_bridge_0_11_6(self):
+        fake = FakeAzure([container_app(allowed="https://ims.internal.example.com")])
+        supported = ".".join(str(n) for n in bridgectl.EMPTY_ALLOWLIST_MIN_BRIDGE_VERSION)
+        output = self.remove_last(fake, [{"version": "0.9.0", "bridge": supported, "image": IMAGE_A}])
+        self.assertEqual(patched_env(fake)["BRIDGE_ALLOWED_ORIGINS"], "")
+        self.assertIn("allows no targets", output)
 
 
 class SmbAddressTest(unittest.TestCase):
@@ -214,10 +251,7 @@ class SmbAddressTest(unittest.TestCase):
             self.assertIn("smb://server[:port]/share[/folder]", str(caught.exception))
 
     def allow_smb(self, fake, releases, *flags):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        with fake_azure(fake):
-            return run_main(["allow", "add", "smb://fs01.corp.example/Claims", "--releases-file", releases_file(directory.name, releases), *flags])
+        return run_with_releases(self, fake, releases, "allow", "add", "smb://fs01.corp.example/Claims", *flags)
 
     def test_add_is_refused_on_a_bridge_older_than_0_10_0(self):
         # Bridge 0.9.x reads an smb:// entry as an http origin and exits, so the PATCH would take it down.
@@ -278,10 +312,7 @@ class KeyVaultAddressTest(unittest.TestCase):
         self.assertEqual(patched_env(fake)["BRIDGE_ALLOWED_ORIGINS"], "https://ims.internal.example.com")
 
     def allow_kv(self, fake, releases, *flags):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        with fake_azure(fake):
-            return run_main(["allow", "add", "kv://kv-contoso/desk-claims-01", "--releases-file", releases_file(directory.name, releases), *flags])
+        return run_with_releases(self, fake, releases, "allow", "add", "kv://kv-contoso/desk-claims-01", *flags)
 
     def test_add_is_refused_on_a_release_that_cannot_read_key_vault(self):
         # Bridge 0.7.0 refuses to start with a kv:// entry, so the PATCH itself would take it down.
