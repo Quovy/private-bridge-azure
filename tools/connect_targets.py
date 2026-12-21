@@ -29,6 +29,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -204,7 +205,11 @@ def cmd_connect(args):
     if pending:
         print(f"\nAwaiting approval on the target side: {', '.join(pending)}. The target's owner approves it "
               "under Networking → Private endpoint connections.")
-    print("\nNext: add each target's address to the bridge with 'bridgectl.py allow add'.")
+    flags = shlex.join([*subscription_args(args.subscription), "-g", group])
+    print(
+        f"\nNext: connect each target to the bridge with 'bridgectl.py connect <type> {flags}' "
+        "(grants target access such as storage roles or credentials and adds the address to the allowlist)."
+    )
 
 
 def zones_used_by(sub, group, endpoints):
