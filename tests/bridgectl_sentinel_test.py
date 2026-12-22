@@ -10,6 +10,7 @@ from bridgectl_fakes import (
     az_call,
     container_app,
     fake_azure,
+    patched_env,
     run_main,
     with_releases,
 )
@@ -26,9 +27,7 @@ DCR_RESOURCE_ID = (
 
 class SentinelTest(unittest.TestCase):
     def sentinel_env_of_patch(self, fake):
-        patch = next(body for method, _, body in fake.requests if method == "PATCH")
-        env = patch["properties"]["template"]["containers"][0]["env"]
-        return {item["name"]: item["value"] for item in env if item["name"].startswith("BRIDGE_SENTINEL_")}
+        return {k: v for k, v in patched_env(fake).items() if k.startswith("BRIDGE_SENTINEL_")}
 
     def test_set_writes_env_vars_strips_trailing_slash_and_grants_dcr_role(self):
         fake = FakeAzure([container_app(key_stored=True, image=IMAGE_A)])

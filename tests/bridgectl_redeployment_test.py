@@ -487,12 +487,38 @@ class RedeployTest(unittest.TestCase):
             {"name": "BRIDGE_SENTINEL_DCR_ID", "value": dcr_id},
             {"name": "BRIDGE_SENTINEL_STREAM", "value": "Custom-CustomAudit_CL"},
         ])
-        history = {"parameters": {"sentinelDcrResourceId": {"type": "String", "value": dcr_res_id}}}
+        history = {
+            "parameters": {
+                "sentinelDcrImmutableId": {"type": "String", "value": dcr_id},
+                "sentinelDcrResourceId": {"type": "String", "value": dcr_res_id},
+            }
+        }
         parameters = bridgectl.redeploy_parameters(history, bridgectl.install_record(app))["parameters"]
         self.assertEqual(parameters["sentinelLogsEndpoint"], {"value": endpoint})
         self.assertEqual(parameters["sentinelDcrImmutableId"], {"value": dcr_id})
         self.assertEqual(parameters["sentinelStreamName"], {"value": "Custom-CustomAudit_CL"})
         self.assertEqual(parameters["sentinelDcrResourceId"], {"value": dcr_res_id})
+
+    def test_rotated_sentinel_dcr_clears_stale_dcr_resource_id_on_redeploy(self):
+        endpoint = "https://dce-new.eastus2-1.ingest.monitor.azure.com"
+        new_dcr_id = "dcr-" + "b" * 32
+        old_dcr_res_id = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/rg-sec/providers/Microsoft.Insights/dataCollectionRules/dcr-old"
+        app = container_app(key_stored=True)
+        app["properties"]["template"]["containers"][0]["env"].extend([
+            {"name": "BRIDGE_SENTINEL_ENDPOINT", "value": endpoint},
+            {"name": "BRIDGE_SENTINEL_DCR_ID", "value": new_dcr_id},
+            {"name": "BRIDGE_SENTINEL_STREAM", "value": "Custom-QuovyBridgeAudit_CL"},
+        ])
+        history = {
+            "parameters": {
+                "sentinelDcrImmutableId": {"type": "String", "value": "dcr-" + "a" * 32},
+                "sentinelDcrResourceId": {"type": "String", "value": old_dcr_res_id},
+            }
+        }
+        parameters = bridgectl.redeploy_parameters(history, bridgectl.install_record(app))["parameters"]
+        self.assertEqual(parameters["sentinelLogsEndpoint"], {"value": endpoint})
+        self.assertEqual(parameters["sentinelDcrImmutableId"], {"value": new_dcr_id})
+        self.assertEqual(parameters["sentinelDcrResourceId"], {"value": ""})
 
     def test_cleared_sentinel_settings_also_clear_dcr_resource_id_on_redeploy(self):
         dcr_res_id = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/rg-sec/providers/Microsoft.Insights/dataCollectionRules/dcr-quovy"

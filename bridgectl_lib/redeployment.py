@@ -185,11 +185,17 @@ def redeploy_parameters(
     # sentinel set / clear write these after deployment; replaying the old deployment would undo them.
     sentinel_endpoint, sentinel_dcr_id, sentinel_stream = sentinel.sentinel_config(record)
     sentinel_stream = sentinel_stream or SENTINEL_DEFAULT_STREAM
+    previous_dcr_id = parameters.get("sentinelDcrImmutableId", {}).get("value", "")
     if sentinel_endpoint and sentinel_dcr_id:
         parameters["sentinelLogsEndpoint"] = {"value": sentinel_endpoint}
         parameters["sentinelDcrImmutableId"] = {"value": sentinel_dcr_id}
         parameters["sentinelStreamName"] = {"value": sentinel_stream}
-        parameters.setdefault("sentinelDcrResourceId", {"value": ""})
+        # Only replay sentinelDcrResourceId when the live DCR matches the deployment that set it;
+        # after a DCR rotation via sentinel set, replaying the old resource ID would target the stale DCR.
+        if previous_dcr_id == sentinel_dcr_id:
+            parameters.setdefault("sentinelDcrResourceId", {"value": ""})
+        else:
+            parameters["sentinelDcrResourceId"] = {"value": ""}
     else:
         parameters["sentinelLogsEndpoint"] = {"value": ""}
         parameters["sentinelDcrImmutableId"] = {"value": ""}
