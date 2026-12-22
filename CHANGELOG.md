@@ -3,6 +3,26 @@
 Installer releases, newest first. Each release pins one bridge image digest; the
 release notes on GitHub carry the digest, signing identity and `cosign verify` command.
 
+## v0.8.2
+
+Bridge 0.11.6 (`quovybridge.azurecr.io/quovy-bridge@sha256:2feb72f6…`). Same Datadog agent 7.84.6
+and release import job 0.1.4 digests as v0.8.1.
+
+- A bridge can now be installed and run with an empty allowlist: tick **Add addresses later with
+  bridgectl** in the wizard (or leave `allowedAddresses` at its `[]` default from the CLI). Bridge
+  0.11.6 connects to Quovy idle and refuses every request until you add targets with
+  `bridgectl.py connect` or `bridgectl.py allow add`.
+- `bridgectl.py allow remove` of the last allowed address no longer needs `--yes` on bridge 0.11.6
+  or later, and leaves the bridge connected idle; older bridges still require `--yes` because an
+  empty allowlist prevents them from starting.
+- `tools/connect_targets.py` now ends with `Next: connect each target to the bridge with
+  'bridgectl.py connect <type> -g <group>'` (carrying `--subscription` when passed), instead of
+  pointing only at `bridgectl.py allow add`.
+
+Upgrade: `bridgectl.py upgrade` moves a running bridge to bridge 0.11.6. Download the zip from
+`https://github.com/Quovy/private-bridge-azure/releases/latest` and check its hash to use the
+updated commands.
+
 ## v0.8.1
 
 Fixes after v0.8.0. Same bridge 0.11.3, Datadog agent 7.84.6 and release import job 0.1.4
