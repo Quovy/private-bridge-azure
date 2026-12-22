@@ -17,6 +17,7 @@ from . import (
     preflight_check,
     redeployment,
     release_import,
+    sentinel,
     status,
     storage,
     template_spec,
@@ -284,6 +285,38 @@ def build_parser():
     )
     pull_token.add_argument("--token-name", help="The token name Quovy sent. Asked for when omitted.")
     pull_token.add_argument("--token-expires", help="The token expiry date, YYYY-MM-DD. Asked for when omitted.")
+    sentinel_cmd = add(
+        "sentinel",
+        sentinel.cmd_sentinel,
+        "Configure, inspect or clear Microsoft Sentinel audit log export (DCR/DCE Logs Ingestion API).",
+    )
+    sentinel_cmd.add_argument("action", choices=("set", "status", "clear"))
+    sentinel_cmd.add_argument(
+        "--endpoint",
+        help="For 'set': Data Collection Endpoint (DCE) or DCR Logs Ingestion URI (https://<host>.monitor.azure.com).",
+    )
+    sentinel_cmd.add_argument(
+        "--dcr-id",
+        help="For 'set': Data Collection Rule immutable ID (dcr-<32 lowercase hex characters>).",
+    )
+    sentinel_cmd.add_argument(
+        "--stream",
+        help="For 'set': Custom Logs Ingestion API stream name (default Custom-QuovyBridgeAudit_CL).",
+    )
+    sentinel_cmd.add_argument(
+        "--dcr-resource-id",
+        help="Optional Data Collection Rule resource ID. 'set' grants Monitoring Metrics Publisher on it; "
+        "'status' checks the role; 'clear' removes it.",
+    )
+    sentinel_cmd.add_argument(
+        "--releases-file",
+        help="Path to a local releases.json instead of fetching from GitHub (for 'set' version check).",
+    )
+    sentinel_cmd.add_argument(
+        "--yes",
+        action="store_true",
+        help="For 'set': skip the bridge version check.",
+    )
     add("uninstall", uninstall.cmd_uninstall, "Delete everything the template created, after you type the resource group name.")
     return parser
 

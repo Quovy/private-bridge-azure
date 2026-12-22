@@ -33,7 +33,7 @@ patterns=(
 # an allowed value never hides a denied one beside it: documentation ranges,
 # the nil GUID used as a placeholder, and Azure built-in role definition ids
 # (Key Vault Secrets User and Officer, AcrPull, Container Registry Data Importer and
-# Data Reader, Container Apps Contributor), and the signing identities, by exact name,
+# Data Reader, Container Apps Contributor, Monitoring Metrics Publisher), and the signing identities, by exact name,
 # that releases.json and the docs print for cosign verify: the bridge image's and the
 # release import job's.
 allow='10\.0\.[0-9]{1,3}\.[0-9]{1,3}'
@@ -44,6 +44,7 @@ allow+='|7f951dda-4ed3-4680-a7ca-43fe172d538d'
 allow+='|b86a8fe4-44ce-4948-aee5-eccb2c155cd7'
 allow+='|358470bc-b998-42bd-ab17-a7e34c199c0f'
 allow+='|577a9874-89fd-4f24-9dbd-b5034d0ad23a'
+allow+='|3913510d-42f4-4e42-8a64-420c390055eb'
 allow+='|https://github\.com/Quovy/quovy/\.github/workflows/bridge-image\.yml@refs/heads/main'
 allow+='|https://github\.com/Quovy/quovy/\.github/workflows/bridge-import-image\.yml@refs/heads/main'
 

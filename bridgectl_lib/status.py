@@ -10,6 +10,7 @@ from . import (
     logins,
     release_catalog,
     release_import,
+    sentinel,
     vault,
     workspace_logs,
 )
@@ -20,6 +21,7 @@ from .constants import (
     KEY_VERSION_ENV_NAME,
     LOG_LINES,
     QUOVY_REMINDER,
+    SENTINEL_DEFAULT_STREAM,
 )
 from .errors import BridgectlError, read_section
 
@@ -76,6 +78,7 @@ def cmd_status(args):
     for index, line in enumerate(logins.login_state(args.subscription, record)):
         print(f"{'Key Vault logins' if index == 0 else '':<17}{line}")
     print(f"Datadog          {datadog_sidecar.datadog_state(record)}")
+    print(f"Sentinel         {sentinel_state(record)}")
     for index, line in enumerate(release_import.release_import_state(args.subscription, record)):
         print(f"{'Release import' if index == 0 else '':<17}{line}")
     replicas, problem = read_section(
@@ -113,6 +116,15 @@ def allowed_state(record):
     if not current:
         return "none (idle until 'bridgectl.py allow add' or 'bridgectl.py connect' adds a target)"
     return f"{len(current)} address(es) (run 'bridgectl.py allow list' to view)"
+
+
+def sentinel_state(record):
+    endpoint, dcr_id, stream = sentinel.sentinel_config(record)
+    if endpoint and dcr_id:
+        return f"enabled ({endpoint}, {dcr_id}, stream {stream or SENTINEL_DEFAULT_STREAM})"
+    if endpoint or dcr_id or stream:
+        return "partially configured (run 'bridgectl.py sentinel status')"
+    return "off"
 
 
 def health_state(record):

@@ -32,6 +32,21 @@ class StatusTest(unittest.TestCase):
         with fake_azure(fake):
             output = run_main(["status"])
         self.assertIn("Allowed          none (idle until", output)
+        self.assertIn("Sentinel         off", output)
+
+    def test_status_shows_enabled_sentinel_export(self):
+        app = container_app(key_stored=True)
+        endpoint = "https://dce-quovy-1234.eastus2-1.ingest.monitor.azure.com"
+        dcr_id = "dcr-" + "0123456789abcdef" * 2
+        app["properties"]["template"]["containers"][0]["env"].extend([
+            {"name": "BRIDGE_SENTINEL_ENDPOINT", "value": endpoint},
+            {"name": "BRIDGE_SENTINEL_DCR_ID", "value": dcr_id},
+            {"name": "BRIDGE_SENTINEL_STREAM", "value": "Custom-QuovyBridgeAudit_CL"},
+        ])
+        fake = FakeAzure([app])
+        with fake_azure(fake):
+            output = run_main(["status"])
+        self.assertIn(f"Sentinel         enabled ({endpoint}, {dcr_id}, stream Custom-QuovyBridgeAudit_CL)", output)
 
     def test_an_unreadable_replica_list_is_one_line_and_the_logs_still_print(self):
         fake = FakeAzure([container_app(key_stored=True)])

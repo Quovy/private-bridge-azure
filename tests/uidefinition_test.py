@@ -459,6 +459,51 @@ class FormShapeTest(unittest.TestCase):
             f"[int(if({SHOW_ADVANCED}, if(empty(steps('advanced').logAnalyticsWorkspaceResourceId), steps('advanced').logRetentionDays, 90), 90))]",
         )
 
+    def test_sentinel_audit_controls_are_gated_and_validated(self):
+        toggle = find_element(self.form, "enableSentinelAudit")
+        self.assertEqual(toggle["type"], "Microsoft.Common.CheckBox")
+        self.assertEqual(toggle["visible"], f"[{SHOW_ADVANCED}]")
+        visible = f"[and({SHOW_ADVANCED}, bool(coalesce(steps('advanced').enableSentinelAudit, false)))]"
+        for name in ("sentinelLogsEndpoint", "sentinelDcrImmutableId", "sentinelStreamName", "sentinelDcrResourceId"):
+            with self.subTest(field=name):
+                self.assertEqual(find_element(self.form, name)["visible"], visible)
+        endpoint_re = re.compile(find_element(self.form, "sentinelLogsEndpoint")["constraints"]["regex"])
+        for ok in (
+            "https://dce-quovy-1234.eastus2-1.ingest.monitor.azure.com",
+            "https://dce-quovy-1234.eastus2-1.ingest.monitor.azure.com/",
+        ):
+            self.assertIsNotNone(endpoint_re.match(ok))
+        for bad in (
+            "",
+            "http://dce-quovy-1234.eastus2-1.ingest.monitor.azure.com",
+            "https://example.com",
+            "https://dce-quovy.monitor.azure.com/dataCollectionRules/x",
+            "https://DCE.monitor.azure.com",
+        ):
+            self.assertIsNone(endpoint_re.match(bad))
+        dcr_id_re = re.compile(find_element(self.form, "sentinelDcrImmutableId")["constraints"]["regex"])
+        self.assertIsNotNone(dcr_id_re.match("dcr-" + "0123456789abcdef" * 2))
+        for bad in ("", "dcr-1234", "dcr-" + "0123456789ABCDEF" * 2, "0123456789abcdef" * 2):
+            self.assertIsNone(dcr_id_re.match(bad))
+        stream_re = re.compile(find_element(self.form, "sentinelStreamName")["constraints"]["regex"])
+        self.assertEqual(find_element(self.form, "sentinelStreamName")["defaultValue"], "Custom-QuovyBridgeAudit_CL")
+        self.assertIsNotNone(stream_re.match("Custom-QuovyBridgeAudit_CL"))
+        for bad in ("", "QuovyBridgeAudit_CL", "Custom-QuovyBridgeAudit", "Custom-Bad-Name_CL"):
+            self.assertIsNone(stream_re.match(bad))
+        dcr_res_re = re.compile(find_element(self.form, "sentinelDcrResourceId")["constraints"]["regex"])
+        for ok in (
+            "",
+            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-sec/providers/Microsoft.Insights/dataCollectionRules/dcr-quovy",
+        ):
+            self.assertIsNotNone(dcr_res_re.match(ok))
+        for bad in (
+            "dcr-quovy",
+            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-sec/providers/Microsoft.KeyVault/vaults/kv-1",
+        ):
+            self.assertIsNone(dcr_res_re.match(bad))
+        outputs = self.form["parameters"]["outputs"]
+        self.assertEqual(outputs["sentinelStreamName"], f"[if(and({SHOW_ADVANCED}, bool(coalesce(steps('advanced').enableSentinelAudit, false))), steps('advanced').sentinelStreamName, 'Custom-QuovyBridgeAudit_CL')]")
+
 
 class OutputParityTest(unittest.TestCase):
     def setUp(self):

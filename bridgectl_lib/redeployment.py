@@ -16,6 +16,7 @@ from . import (
     prompts,
     release_catalog,
     release_import,
+    sentinel,
     workspace_logs,
 )
 from .constants import (
@@ -24,6 +25,7 @@ from .constants import (
     DATADOG_DEFAULT_SITE,
     DATADOG_QUOVY_TAG_HANDLES,
     IDENTITY_SCOPES_ENV_NAME,
+    SENTINEL_DEFAULT_STREAM,
     SMB_CREDENTIALS_ENV_NAME,
 )
 from .errors import BridgectlError, fail
@@ -180,6 +182,19 @@ def redeploy_parameters(
     parameters["smbCredentials"] = {"value": record["env"].get(SMB_CREDENTIALS_ENV_NAME, {}).get("value", "")}
     # identity-scope and allow remove write this one.
     parameters["azureIdentityScopes"] = {"value": record["env"].get(IDENTITY_SCOPES_ENV_NAME, {}).get("value", "")}
+    # sentinel set / clear write these after deployment; replaying the old deployment would undo them.
+    sentinel_endpoint, sentinel_dcr_id, sentinel_stream = sentinel.sentinel_config(record)
+    sentinel_stream = sentinel_stream or SENTINEL_DEFAULT_STREAM
+    if sentinel_endpoint and sentinel_dcr_id:
+        parameters["sentinelLogsEndpoint"] = {"value": sentinel_endpoint}
+        parameters["sentinelDcrImmutableId"] = {"value": sentinel_dcr_id}
+        parameters["sentinelStreamName"] = {"value": sentinel_stream}
+        parameters.setdefault("sentinelDcrResourceId", {"value": ""})
+    else:
+        parameters["sentinelLogsEndpoint"] = {"value": ""}
+        parameters["sentinelDcrImmutableId"] = {"value": ""}
+        parameters["sentinelStreamName"] = {"value": SENTINEL_DEFAULT_STREAM}
+        parameters["sentinelDcrResourceId"] = {"value": ""}
     # The agent, too, is whatever set-datadog-key or the last deployment left running, unless
     # --datadog-agent changes it.
     agent = record["agent"]
