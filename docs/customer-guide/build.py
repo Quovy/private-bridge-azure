@@ -23,8 +23,8 @@ import subprocess
 import sys
 import tempfile
 
-INSTALLER_VERSION = "0.8.1"
-GUIDE_DATE = "3 December 2026"
+INSTALLER_VERSION = "0.8.2"
+GUIDE_DATE = "22 December 2026"
 
 
 def newest_first(pattern):
