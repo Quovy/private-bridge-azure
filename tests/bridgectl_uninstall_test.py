@@ -603,5 +603,30 @@ class UninstallTest(unittest.TestCase):
 
         self.assertEqual(connect_targets.DEFAULT_SUBNET, uninstall.ENDPOINT_SUBNET)
 
+    def test_customer_sentinel_workspace_in_same_or_different_rg_is_never_deleted(self):
+        # Different RG / subscription: never in rg-bridge's tagged resources, so never deleted.
+        sentinel_other_rg = "/subscriptions/sec-sub/resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/sentinel-ws"
+        fake = FakeAzure([container_app()])
+        fake.resources = [r for r in INSTALL_RESOURCES if r["type"] != "Microsoft.OperationalInsights/workspaces"]
+        fake.diagnostic_workspace = sentinel_other_rg
+        with fake_azure(fake), mock.patch("builtins.input", return_value="rg-bridge"):
+            run_main(["uninstall"])
+        self.assertNotIn(sentinel_other_rg, self.deletes(fake))
+        self.assertFalse(any("sentinel-ws" in d for d in self.deletes(fake)))
+
+        # Same RG, even if mistakenly tagged with workload=quovy-private-bridge: name != <baseName>-logs, so excluded.
+        sentinel_same_rg = tagged("Microsoft.OperationalInsights/workspaces", "sentinel-ws")
+        fake_same = FakeAzure([container_app()])
+        fake_same.resources = [*fake.resources, sentinel_same_rg]
+        with fake_azure(fake_same), mock.patch("builtins.input", return_value="rg-bridge"):
+            output = run_main(["uninstall"])
+        self.assertNotIn("/rg/sentinel-ws", self.deletes(fake_same))
+        self.assertNotIn("sentinel-ws", output)
+
+        # Same RG without workload tag is also rejected by the guard directly.
+        untagged = {"id": "/rg/quovy-bridge-logs", "type": "Microsoft.OperationalInsights/workspaces", "name": "quovy-bridge-logs", "tags": {}}
+        self.assertTrue(uninstall.is_external_workspace(untagged, "quovy-bridge"))
+        self.assertFalse(uninstall.is_external_workspace(tagged("Microsoft.OperationalInsights/workspaces", "quovy-bridge-logs"), "quovy-bridge"))
+
 if __name__ == "__main__":
     unittest.main()

@@ -81,7 +81,10 @@ param staticEgressIp bool = false
 @description('Optional. Resource ID of your NAT gateway for the bridge subnet. Leave it empty with staticEgressIp, which attaches the template\'s own; setting both fails the deployment. A deployment that omits it detaches the subnet\'s gateway; bridgectl redeploy passes the one attached now.')
 param natGatewayId string = ''
 
-@description('How long Log Analytics keeps the bridge logs.')
+@description('Optional resource ID of an existing Log Analytics or Microsoft Sentinel workspace (/subscriptions/.../resourceGroups/.../providers/Microsoft.OperationalInsights/workspaces/<name>). Leave empty to create <baseName>-logs in this resource group.')
+param logAnalyticsWorkspaceResourceId string = ''
+
+@description('How long Log Analytics keeps the bridge logs. Used only when creating a new workspace (logAnalyticsWorkspaceResourceId is empty).')
 param logRetentionDays int = 90
 
 @description('Reach the Key Vault only through a private endpoint: closes its public endpoint, adds a vault subnet, a private endpoint and a privatelink.vaultcore.azure.net zone linked to the network.')
@@ -263,6 +266,14 @@ var validNatGatewayId = staticEgressIp && !empty(natGatewayId)
   : natGatewayIdIsValid
   ? natGatewayId
   : fail('natGatewayId must be a NAT gateway resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/natGateways/<name>), or empty')
+var logWorkspaceIdSegments = split(toLower(logAnalyticsWorkspaceResourceId), '/')
+var logWorkspaceIdIsValid = empty(logAnalyticsWorkspaceResourceId) || (length(logWorkspaceIdSegments) != 9
+  ? false
+  : empty(logWorkspaceIdSegments[0]) && logWorkspaceIdSegments[1] == 'subscriptions' && !empty(logWorkspaceIdSegments[2]) && logWorkspaceIdSegments[3] == 'resourcegroups' && !empty(logWorkspaceIdSegments[4]) && logWorkspaceIdSegments[5] == 'providers' && logWorkspaceIdSegments[6] == 'microsoft.operationalinsights' && logWorkspaceIdSegments[7] == 'workspaces' && !empty(logWorkspaceIdSegments[8]))
+var validLogAnalyticsWorkspaceResourceId = logWorkspaceIdIsValid
+  ? logAnalyticsWorkspaceResourceId
+  : fail('logAnalyticsWorkspaceResourceId must be a Log Analytics workspace resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<name>), or empty')
+var createLogWorkspace = empty(validLogAnalyticsWorkspaceResourceId)
 
 var suffix = uniqueString(subscription().subscriptionId, resourceGroup().id, baseName)
 var keyVaultName = take('${validBaseName}-${suffix}', 24)
@@ -325,7 +336,7 @@ var importLines = !importJobEnabled ? [] : !importChecked ? [] : concat([
 var keyVaultSecretsUserRoleDefinitionId = '4633458b-17de-408a-b874-0445c86b69e6'
 var acrPullRoleDefinitionId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 
-resource logWorkspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
+resource logWorkspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = if (createLogWorkspace) {
   name: logWorkspaceName
   location: location
   properties: {
@@ -336,6 +347,8 @@ resource logWorkspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   }
   tags: union(resourceTags[?logWorkspaceName] ?? {}, tags)
 }
+
+var effectiveLogWorkspaceId = createLogWorkspace ? logWorkspace.id : validLogAnalyticsWorkspaceResourceId
 
 resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: keyVaultName
@@ -490,7 +503,7 @@ resource environmentLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-previ
   name: 'quovy-bridge-logs'
   scope: managedEnvironment
   properties: {
-    workspaceId: logWorkspace.id
+    workspaceId: effectiveLogWorkspaceId
     logs: [
       {
         category: 'ContainerAppConsoleLogs'
@@ -498,6 +511,20 @@ resource environmentLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-previ
       }
       {
         category: 'ContainerAppSystemLogs'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource keyVaultLogs 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  name: 'quovy-bridge-vault-logs'
+  scope: keyVault
+  properties: {
+    workspaceId: effectiveLogWorkspaceId
+    logs: [
+      {
+        category: 'AuditEvent'
         enabled: true
       }
     ]

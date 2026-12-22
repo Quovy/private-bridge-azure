@@ -16,6 +16,7 @@ from . import (
     prompts,
     release_catalog,
     release_import,
+    workspace_logs,
 )
 from .constants import (
     DATABASE_ENV_NAME,
@@ -139,9 +140,23 @@ def subnet_attachments(record, deployment):
     }
 
 
+def external_log_workspace_id(subscription, record, deployment):
+    """Existing workspace id from the environment diagnostic setting when deployment history predates the parameter."""
+    if "logAnalyticsWorkspaceResourceId" in (deployment.get("parameters") or {}):
+        return None
+    workspace_id = workspace_logs.diagnostic_workspace_id(subscription, record["environmentId"])
+    own_workspace_id = (
+        f"/subscriptions/{record['subscriptionId']}/resourceGroups/{record['resourceGroup']}"
+        f"/providers/Microsoft.OperationalInsights/workspaces/{record['name']}-logs"
+    )
+    if workspace_id and workspace_id.lower() != own_workspace_id.lower():
+        return workspace_id
+    return None
+
+
 def redeploy_parameters(
     deployment, record, health_port_value=None, datadog_agent=None, agent_image=None, job=None, resource_tags=None,
-    attachments=None,
+    attachments=None, log_workspace_id=None,
 ):
     parameters = {
         name: {"value": spec["value"]}
@@ -194,6 +209,8 @@ def redeploy_parameters(
     # may have been attached by hand, which no deployment records.
     for name, value in (attachments or NO_SUBNET_ATTACHMENTS).items():
         parameters[name] = {"value": value}
+    if "logAnalyticsWorkspaceResourceId" not in parameters and log_workspace_id:
+        parameters["logAnalyticsWorkspaceResourceId"] = {"value": log_workspace_id}
     return {
         "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
         "contentVersion": "1.0.0.0",
@@ -271,6 +288,7 @@ def cmd_redeploy(args):
     document = redeploy_parameters(
         deployment, record, args.health_port, datadog_agent, agent_image, job, resource_tags,
         attachments=subnet_attachments(record, deployment),
+        log_workspace_id=external_log_workspace_id(args.subscription, record, deployment),
     )
     if (args.pull_token or args.auto_upgrade is not None) and not (
         document["parameters"].get("containerRegistryResourceId") or {}

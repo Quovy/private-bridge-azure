@@ -20,7 +20,7 @@ These names are the same in the template, the portal form, `bridgectl.py` and th
 | Image repository | `quovy-bridge` (agent: `datadog-agent`, release import job: `quovy-bridge-import`) |
 | Key Vault secret holding the bridge key | `quovy-bridge-key` |
 | App secret referencing it | `bridge-key` |
-| Log Analytics workspace | `<baseName>-logs` |
+| Log Analytics workspace | `<baseName>-logs` (when `logAnalyticsWorkspaceResourceId` is empty) |
 | Key Vault | `<baseName>-<uniqueString(subscription, resource group, baseName)>`, cut to 24 characters |
 | Bridge identity | `<baseName>-identity` |
 | Container Apps environment | `<baseName>-environment` |
@@ -28,7 +28,7 @@ These names are the same in the template, the portal form, `bridgectl.py` and th
 | NAT gateway, public IP | `<baseName>-nat`, `<baseName>-egress-ip` |
 | Vault private endpoint, DNS link | `<baseName>-vault-pe`, `<baseName>-link` |
 | Release import identity, job, script | `<baseName>-import-identity`, `<baseName>-import`, `<baseName>-import-release` |
-| Diagnostic setting | `quovy-bridge-logs` |
+| Diagnostic settings | `quovy-bridge-logs` (Container Apps environment), `quovy-bridge-vault-logs` (Key Vault) |
 | Template Spec `install` creates | `quovy-private-bridge`, version = the installer `VERSION` |
 
 `bridgectl` finds an installation by the tag `workload=quovy-private-bridge`; `--resource-group`
@@ -65,7 +65,8 @@ Scope: resource group. Type is the ARM type in `infra/main.json` (`@secure()` st
 | `noProxy` | string | `''` | `NO_PROXY`. The image sets `NODE_USE_ENV_PROXY=1`, so without it allowlisted internal hosts also go through the proxy. |
 | `staticEgressIp` | bool | `false` | NAT gateway and public IP on the bridge subnet. Without it the bridge still has outbound access, from addresses that change; only an IP allowlist on the far side needs it. |
 | `natGatewayId` | string | `''` | Your NAT gateway, attached to the bridge subnet. Only without `staticEgressIp`; both set is a `fail()`. Kept or detached on each deployment like `networkSecurityGroupId`; `redeploy` passes the gateway on the subnet now, or none with `staticEgressIp`. Must be a `Microsoft.Network/natGateways` resource ID, enforced with `fail()`. |
-| `logRetentionDays` | int | `90` | |
+| `logAnalyticsWorkspaceResourceId` | string | `''` | Optional resource ID of an existing Log Analytics or Microsoft Sentinel workspace (same or another subscription). When set, the template skips creating `<baseName>-logs` and routes both `quovy-bridge-logs` and `quovy-bridge-vault-logs` there. Must be a `Microsoft.OperationalInsights/workspaces` resource ID, enforced with `fail()`. |
+| `logRetentionDays` | int | `90` | Used only when creating `<baseName>-logs` (`logAnalyticsWorkspaceResourceId` is empty). |
 | `keyVaultPrivateEndpoint` | bool | `false` | Vault reachable only through a private endpoint: vault subnet, endpoint, `privatelink.vaultcore.azure.net` zone linked to the network, vault `publicNetworkAccess: Disabled` and `defaultAction: Deny`. |
 | `keyVaultSubnetPrefix` | string | `10.0.250.32/28` | A second, undelegated subnet: a subnet delegated to `Microsoft.App/environments` cannot hold a private endpoint's network interface. |
 | `keyVaultSubnetNetworkSecurityGroupId` | string | `''` | Your network security group, attached to the vault subnet. Used only with `keyVaultPrivateEndpoint`. Kept or detached on each deployment like `networkSecurityGroupId`; `redeploy` passes the group on the vault subnet now. Must be a `Microsoft.Network/networkSecurityGroups` resource ID, enforced with `fail()`. |
@@ -99,9 +100,12 @@ when that box is ticked; unticked, every parameter it sets deploys the default i
 
 ## Resources
 
-- Log Analytics workspace, `PerGB2018`.
+- Log Analytics workspace, `PerGB2018` (created only when `logAnalyticsWorkspaceResourceId` is empty;
+  otherwise diagnostic settings route straight to the supplied workspace, including cross-subscription).
 - Key Vault: RBAC authorization, soft delete 7 days, purge protection only with
-  `enablePurgeProtection`. Its only secrets are the ones named on this page.
+  `enablePurgeProtection`. Its only secrets are the ones named on this page. Diagnostic setting
+  `quovy-bridge-vault-logs` sends `AuditEvent` logs to the workspace (still without `sharedKey` or
+  `listKeys()`).
 - Bridge identity (user-assigned) with Key Vault Secrets User
   (`4633458b-17de-408a-b874-0445c86b69e6`) on the vault.
 - Container Apps environment: Consumption workload profile, `internal: true`, the bridge subnet
@@ -466,7 +470,8 @@ given. Hidden prompts are exempt: a secret is never echoed back. `scripts/prefli
 - **`uninstall`** refuses while other apps run in the bridge environment (listed in the
   `--subscription` it was given), deletes the role
   assignments the bridge's identities hold (read first: a grant outlives its identity), then in
-  order: jobs, deployment scripts, the app, the environment, identities, the vault, the workspace,
+  order: jobs, deployment scripts, the app, the environment, identities, the vault, the template's
+  `<baseName>-logs` workspace (never an external Log Analytics or Sentinel workspace),
   private endpoints (their network interfaces go with them), DNS links, DNS zones (a zone with a
   link cannot be deleted), then the bridge and vault subnets, then NAT gateway, public IP and a
   template-created network (a NAT gateway in use by a subnet cannot be deleted). A template-created

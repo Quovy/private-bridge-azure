@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "4118527072685521667"
+      "templateHash": "10617867126068431521"
     }
   },
   "parameters": {
@@ -184,11 +184,18 @@
         "description": "Optional. Resource ID of your NAT gateway for the bridge subnet. Leave it empty with staticEgressIp, which attaches the template's own; setting both fails the deployment. A deployment that omits it detaches the subnet's gateway; bridgectl redeploy passes the one attached now."
       }
     },
+    "logAnalyticsWorkspaceResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional resource ID of an existing Log Analytics or Microsoft Sentinel workspace (/subscriptions/.../resourceGroups/.../providers/Microsoft.OperationalInsights/workspaces/<name>). Leave empty to create <baseName>-logs in this resource group."
+      }
+    },
     "logRetentionDays": {
       "type": "int",
       "defaultValue": 90,
       "metadata": {
-        "description": "How long Log Analytics keeps the bridge logs."
+        "description": "How long Log Analytics keeps the bridge logs. Used only when creating a new workspace (logAnalyticsWorkspaceResourceId is empty)."
       }
     },
     "keyVaultPrivateEndpoint": {
@@ -394,6 +401,10 @@
     "natGatewayIdSegments": "[split(toLower(parameters('natGatewayId')), '/')]",
     "natGatewayIdIsValid": "[or(empty(parameters('natGatewayId')), if(not(equals(length(variables('natGatewayIdSegments')), 9)), false(), and(and(and(and(and(and(empty(variables('natGatewayIdSegments')[0]), equals(variables('natGatewayIdSegments')[1], 'subscriptions')), equals(variables('natGatewayIdSegments')[3], 'resourcegroups')), equals(variables('natGatewayIdSegments')[5], 'providers')), equals(variables('natGatewayIdSegments')[6], 'microsoft.network')), equals(variables('natGatewayIdSegments')[7], 'natgateways')), not(empty(variables('natGatewayIdSegments')[8])))))]",
     "validNatGatewayId": "[if(and(parameters('staticEgressIp'), not(empty(parameters('natGatewayId')))), fail('Set staticEgressIp or natGatewayId, not both: staticEgressIp attaches the template''s own NAT gateway'), if(variables('natGatewayIdIsValid'), parameters('natGatewayId'), fail('natGatewayId must be a NAT gateway resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Network/natGateways/<name>), or empty')))]",
+    "logWorkspaceIdSegments": "[split(toLower(parameters('logAnalyticsWorkspaceResourceId')), '/')]",
+    "logWorkspaceIdIsValid": "[or(empty(parameters('logAnalyticsWorkspaceResourceId')), if(not(equals(length(variables('logWorkspaceIdSegments')), 9)), false(), and(and(and(and(and(and(and(and(empty(variables('logWorkspaceIdSegments')[0]), equals(variables('logWorkspaceIdSegments')[1], 'subscriptions')), not(empty(variables('logWorkspaceIdSegments')[2]))), equals(variables('logWorkspaceIdSegments')[3], 'resourcegroups')), not(empty(variables('logWorkspaceIdSegments')[4]))), equals(variables('logWorkspaceIdSegments')[5], 'providers')), equals(variables('logWorkspaceIdSegments')[6], 'microsoft.operationalinsights')), equals(variables('logWorkspaceIdSegments')[7], 'workspaces')), not(empty(variables('logWorkspaceIdSegments')[8])))))]",
+    "validLogAnalyticsWorkspaceResourceId": "[if(variables('logWorkspaceIdIsValid'), parameters('logAnalyticsWorkspaceResourceId'), fail('logAnalyticsWorkspaceResourceId must be a Log Analytics workspace resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<name>), or empty'))]",
+    "createLogWorkspace": "[empty(variables('validLogAnalyticsWorkspaceResourceId'))]",
     "suffix": "[uniqueString(subscription().subscriptionId, resourceGroup().id, parameters('baseName'))]",
     "keyVaultName": "[take(format('{0}-{1}', variables('validBaseName'), variables('suffix')), 24)]",
     "logWorkspaceName": "[format('{0}-logs', parameters('baseName'))]",
@@ -424,6 +435,7 @@
     "importLines": "[if(not(variables('importJobEnabled')), createArray(), if(not(variables('importChecked')), createArray(), concat(createArray(format('{0} {1} signed', split(split(split(parameters('containerImage'), '@')[0], '/')[1], ':')[0], split(parameters('containerImage'), '@')[1]), format('{0} {1} signed', split(split(split(parameters('importJobImage'), '@')[0], '/')[1], ':')[0], split(parameters('importJobImage'), '@')[1])), if(variables('runDatadogAgent'), createArray(format('{0} {1} unsigned', split(split(split(parameters('datadogAgentImage'), '@')[0], '/')[1], ':')[0], split(parameters('datadogAgentImage'), '@')[1])), createArray()))))]",
     "keyVaultSecretsUserRoleDefinitionId": "4633458b-17de-408a-b874-0445c86b69e6",
     "acrPullRoleDefinitionId": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+    "effectiveLogWorkspaceId": "[if(variables('createLogWorkspace'), resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName')), variables('validLogAnalyticsWorkspaceResourceId'))]",
     "bridgeSubnetId": "[if(variables('useExistingNetwork'), format('{0}/subnets/{1}', parameters('virtualNetworkResourceId'), variables('subnetName')), resourceId('Microsoft.Network/virtualNetworks/subnets', variables('vnetName'), variables('subnetName')))]",
     "virtualNetworkId": "[if(variables('useExistingNetwork'), parameters('virtualNetworkResourceId'), resourceId('Microsoft.Network/virtualNetworks', variables('vnetName')))]",
     "keyVaultSubnetId": "[if(variables('useExistingNetwork'), format('{0}/subnets/{1}', parameters('virtualNetworkResourceId'), variables('keyVaultSubnetName')), resourceId('Microsoft.Network/virtualNetworks/subnets', variables('vnetName'), variables('keyVaultSubnetName')))]",
@@ -686,6 +698,7 @@
   },
   "resources": [
     {
+      "condition": "[variables('createLogWorkspace')]",
       "type": "Microsoft.OperationalInsights/workspaces",
       "apiVersion": "2023-09-01",
       "name": "[variables('logWorkspaceName')]",
@@ -789,7 +802,7 @@
       "scope": "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]",
       "name": "quovy-bridge-logs",
       "properties": {
-        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName'))]",
+        "workspaceId": "[variables('effectiveLogWorkspaceId')]",
         "logs": [
           {
             "category": "ContainerAppConsoleLogs",
@@ -804,6 +817,25 @@
       "dependsOn": [
         "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName'))]",
         "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+      "name": "quovy-bridge-vault-logs",
+      "properties": {
+        "workspaceId": "[variables('effectiveLogWorkspaceId')]",
+        "logs": [
+          {
+            "category": "AuditEvent",
+            "enabled": true
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+        "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName'))]"
       ]
     },
     {

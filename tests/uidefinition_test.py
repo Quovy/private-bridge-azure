@@ -418,6 +418,47 @@ class FormShapeTest(unittest.TestCase):
         self.assertIn("/27", texts)
         self.assertIn("unused", texts.lower())
 
+    def test_existing_log_analytics_workspace_hides_retention_and_validates_resource_id(self):
+        advanced = list(elements_by_step(self.form)["advanced"])
+        self.assertEqual(advanced.index("logRetentionDays"), advanced.index("logAnalyticsWorkspaceResourceId") + 1)
+        element = find_element(self.form, "logAnalyticsWorkspaceResourceId")
+        self.assertEqual(element["type"], "Microsoft.Common.TextBox")
+        self.assertEqual(element["defaultValue"], "")
+        self.assertFalse(element["constraints"]["required"])
+        self.assertEqual(element["visible"], f"[{SHOW_ADVANCED}]")
+        regex = re.compile(element["constraints"]["regex"])
+        valid_ids = [
+            "",
+            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/sentinel-ws",
+            "/SUBSCRIPTIONS/00000000-0000-0000-0000-000000000000/RESOURCEGROUPS/rg-soc/PROVIDERS/microsoft.operationalinsights/WORKSPACES/ws-01",
+        ]
+        invalid_ids = [
+            "sentinel-ws",
+            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-sec/providers/Microsoft.KeyVault/vaults/kv-1",
+            "/subscriptions//resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/sentinel-ws",
+            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/",
+            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/ws/extra",
+        ]
+        for value in valid_ids:
+            with self.subTest(valid=value):
+                self.assertIsNotNone(regex.match(value))
+        for value in invalid_ids:
+            with self.subTest(invalid=value):
+                self.assertIsNone(regex.match(value))
+        retention = find_element(self.form, "logRetentionDays")
+        self.assertEqual(
+            retention["visible"],
+            f"[and({SHOW_ADVANCED}, empty(steps('advanced').logAnalyticsWorkspaceResourceId))]",
+        )
+        self.assertEqual(
+            self.form["parameters"]["outputs"]["logAnalyticsWorkspaceResourceId"],
+            f"[if({SHOW_ADVANCED}, coalesce(steps('advanced').logAnalyticsWorkspaceResourceId, ''), '')]",
+        )
+        self.assertEqual(
+            self.form["parameters"]["outputs"]["logRetentionDays"],
+            f"[int(if({SHOW_ADVANCED}, if(empty(steps('advanced').logAnalyticsWorkspaceResourceId), steps('advanced').logRetentionDays, 90), 90))]",
+        )
+
 
 class OutputParityTest(unittest.TestCase):
     def setUp(self):

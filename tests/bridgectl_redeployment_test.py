@@ -433,8 +433,9 @@ class RedeployTest(unittest.TestCase):
     FROM_DEPLOYMENT = frozenset({
         "allowUnpinnedImage", "baseName", "bridgeSubnetPrefix", "containerRegistryResourceId",
         "customCaCertificate", "enablePurgeProtection", "httpsProxy", "keyVaultPrivateEndpoint", "keyVaultSubnetPrefix",
-        "location", "logRetentionDays", "networkMode", "noProxy", "pullTokenExpiry", "quovyApiUrl", "releaseRepository",
-        "releaseTag", "replicas", "staticEgressIp", "virtualNetworkResourceId", "vnetAddressPrefix",
+        "location", "logAnalyticsWorkspaceResourceId", "logRetentionDays", "networkMode", "noProxy", "pullTokenExpiry",
+        "quovyApiUrl", "releaseRepository", "releaseTag", "replicas", "staticEgressIp", "virtualNetworkResourceId",
+        "vnetAddressPrefix",
     })
     # Secure, so deployment history holds no value to replay; given only with a new key or token.
     NEVER_REPLAYED = frozenset({"bridgeKey", "pullToken"})
@@ -449,6 +450,32 @@ class RedeployTest(unittest.TestCase):
         unclassified = set(template["parameters"]) - from_installation - self.FROM_DEPLOYMENT - self.NEVER_REPLAYED
         self.assertEqual(sorted(unclassified), [], "decide where a redeploy takes each new parameter from")
         self.assertEqual(sorted((from_installation | self.FROM_DEPLOYMENT | self.NEVER_REPLAYED) - set(template["parameters"])), [])
+
+    def test_replays_log_analytics_workspace_id_from_deployment_history(self):
+        sentinel_ws = "/subscriptions/sec-sub/resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/sentinel-ws"
+        fake = FakeAzure([container_app(key_stored=True)])
+        fake.deployments = [deployment("only", "2026-10-20T00:00:00Z", {"logAnalyticsWorkspaceResourceId": sentinel_ws})]
+        with fake_azure(fake), mock.patch("builtins.input", return_value="yes"):
+            run_main(["redeploy"])
+        self.assertEqual(fake.parameters_seen["parameters"]["logAnalyticsWorkspaceResourceId"], {"value": sentinel_ws})
+
+    def test_discovers_external_diagnostic_workspace_when_deployment_predates_the_parameter(self):
+        sentinel_ws = "/subscriptions/sec-sub/resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/sentinel-ws"
+        fake = FakeAzure([container_app(key_stored=True)])
+        fake.deployments = [deployment("only", "2026-10-20T00:00:00Z", {"replicas": 2})]
+        fake.diagnostic_workspace = sentinel_ws
+        with fake_azure(fake), mock.patch("builtins.input", return_value="yes"):
+            run_main(["redeploy"])
+        self.assertEqual(fake.parameters_seen["parameters"]["logAnalyticsWorkspaceResourceId"], {"value": sentinel_ws})
+
+    def test_does_not_pass_the_templates_own_workspace_as_external_on_redeploy(self):
+        own_ws = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/rg-bridge/providers/Microsoft.OperationalInsights/workspaces/quovy-bridge-logs"
+        fake = FakeAzure([container_app(key_stored=True)])
+        fake.deployments = [deployment("only", "2026-10-20T00:00:00Z", {"replicas": 2})]
+        fake.diagnostic_workspace = own_ws
+        with fake_azure(fake), mock.patch("builtins.input", return_value="yes"):
+            run_main(["redeploy"])
+        self.assertNotIn("logAnalyticsWorkspaceResourceId", fake.parameters_seen["parameters"])
 
 
 class DatabaseRedeployTest(unittest.TestCase):
