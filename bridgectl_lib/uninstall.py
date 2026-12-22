@@ -221,12 +221,28 @@ def find_installation(args):
         return None
 
 
+def is_external_workspace(resource, base_name):
+    """True when a Log Analytics workspace is customer-owned rather than the template's <baseName>-logs."""
+    if resource["type"] != "Microsoft.OperationalInsights/workspaces":
+        return False
+    if "tags" in resource and (resource["tags"] or {}).get("workload") != WORKLOAD_TAG:
+        return True
+    if base_name:
+        return resource["name"].lower() != f"{base_name}-logs".lower()
+    return not resource["name"].lower().endswith("-logs")
+
+
 def plan_uninstall(args):
     """Everything uninstall would delete or leave, from reads only."""
     record = find_installation(args)
     resource_group = args.resource_group or record["resourceGroup"]
     resources = [r for r in discovery.tagged_resources(args.subscription, resource_group) if r["type"] not in DELETE_SKIP]
     environment = next((r for r in resources if r["type"] == "Microsoft.App/managedEnvironments"), None)
+    app = next((r for r in resources if r["type"] == "Microsoft.App/containerApps"), None)
+    base_name = (record or app or {}).get("name")
+    if not base_name and environment and environment["name"].endswith("-environment"):
+        base_name = environment["name"].removesuffix("-environment")
+    resources = [r for r in resources if not is_external_workspace(r, base_name)]
     environment_id = record["environmentId"] if record else environment and environment["id"]
     if environment_id:
         bridge_apps = {r["name"] for r in resources if r["type"] == "Microsoft.App/containerApps"}

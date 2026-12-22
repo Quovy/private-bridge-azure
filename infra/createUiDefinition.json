@@ -624,6 +624,19 @@
             "visible": "[bool(coalesce(basics('showAdvanced'), false))]"
           },
           {
+            "name": "logAnalyticsWorkspaceResourceId",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Existing Log Analytics or Microsoft Sentinel workspace resource ID (optional)",
+            "defaultValue": "",
+            "toolTip": "Optional resource ID of an existing Log Analytics or Microsoft Sentinel workspace (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<name>), including one in another subscription. Leave empty to create <baseName>-logs in this resource group.",
+            "constraints": {
+              "required": false,
+              "regex": "^$|^/[Ss][Uu][Bb][Ss][Cc][Rr][Ii][Pp][Tt][Ii][Oo][Nn][Ss]/[^/]+/[Rr][Ee][Ss][Oo][Uu][Rr][Cc][Ee][Gg][Rr][Oo][Uu][Pp][Ss]/[^/]+/[Pp][Rr][Oo][Vv][Ii][Dd][Ee][Rr][Ss]/[Mm][Ii][Cc][Rr][Oo][Ss][Oo][Ff][Tt]\\.[Oo][Pp][Ee][Rr][Aa][Tt][Ii][Oo][Nn][Aa][Ll][Ii][Nn][Ss][Ii][Gg][Hh][Tt][Ss]/[Ww][Oo][Rr][Kk][Ss][Pp][Aa][Cc][Ee][Ss]/[^/]+$",
+              "validationMessage": "Leave empty, or enter a Log Analytics workspace resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<name>)."
+            },
+            "visible": "[bool(coalesce(basics('showAdvanced'), false))]"
+          },
+          {
             "name": "logRetentionDays",
             "type": "Microsoft.Common.Slider",
             "min": 30,
@@ -632,11 +645,11 @@
             "subLabel": "days",
             "defaultValue": 90,
             "showStepMarkers": false,
-            "toolTip": "How long Log Analytics keeps the bridge's logs.",
+            "toolTip": "How long Log Analytics keeps the bridge's logs. Applies only when the template creates <baseName>-logs.",
             "constraints": {
               "required": true
             },
-            "visible": "[bool(coalesce(basics('showAdvanced'), false))]"
+            "visible": "[and(bool(coalesce(basics('showAdvanced'), false)), empty(steps('advanced').logAnalyticsWorkspaceResourceId))]"
           }
         ]
       }
@@ -668,7 +681,8 @@
       "routeTableId": "[if(bool(coalesce(basics('showAdvanced'), false)), coalesce(steps('advanced').routeTable.id, ''), '')]",
       "staticEgressIp": "[bool(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').staticEgressIp, false))))]",
       "natGatewayId": "[if(and(bool(coalesce(basics('showAdvanced'), false)), not(bool(coalesce(steps('advanced').staticEgressIp, false)))), coalesce(steps('advanced').natGateway.id, ''), '')]",
-      "logRetentionDays": "[int(if(bool(coalesce(basics('showAdvanced'), false)), steps('advanced').logRetentionDays, 90))]",
+      "logAnalyticsWorkspaceResourceId": "[if(bool(coalesce(basics('showAdvanced'), false)), coalesce(steps('advanced').logAnalyticsWorkspaceResourceId, ''), '')]",
+      "logRetentionDays": "[int(if(bool(coalesce(basics('showAdvanced'), false)), if(empty(steps('advanced').logAnalyticsWorkspaceResourceId), steps('advanced').logRetentionDays, 90), 90))]",
       "keyVaultPrivateEndpoint": "[bool(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').keyVaultPrivateEndpoint, false))))]",
       "keyVaultSubnetPrefix": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').keyVaultPrivateEndpoint, false))), steps('advanced').keyVaultSubnetPrefix, '10.0.250.32/28')]",
       "keyVaultSubnetNetworkSecurityGroupId": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').keyVaultPrivateEndpoint, false))), coalesce(steps('advanced').keyVaultSubnetNetworkSecurityGroup.id, ''), '')]",

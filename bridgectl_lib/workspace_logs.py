@@ -15,10 +15,9 @@ from .constants import (
 from .errors import fail
 
 
-def diagnostic_workspace(subscription, environment_id):
-    """Customer id of the workspace the template's diagnostic setting sends logs to.
-    The template's azure-monitor destination leaves appLogsConfiguration without one."""
-    workspace_id = azure.az_lookup(
+def diagnostic_workspace_id(subscription, environment_id):
+    """Resource id of the workspace the template's diagnostic setting sends logs to."""
+    return azure.az_lookup(
         [
             "monitor",
             "diagnostic-settings",
@@ -35,11 +34,17 @@ def diagnostic_workspace(subscription, environment_id):
             "tsv",
         ]
     )
+
+
+def diagnostic_workspace(subscription, environment_id):
+    """Customer id of the workspace the template's diagnostic setting sends logs to.
+    The template's azure-monitor destination leaves appLogsConfiguration without one."""
+    workspace_id = diagnostic_workspace_id(subscription, environment_id)
     if not workspace_id:
         return None
-    return azure.az_json(
-        "monitor", "log-analytics", "workspace", "show", *azure.subscription_args(subscription), "--ids", workspace_id, "--query", "customerId"
-    )
+    # workspace_id may live in another subscription (for example a central Sentinel workspace),
+    # so omit the bridge's --subscription and let --ids carry the workspace's own subscription.
+    return azure.az_json("monitor", "log-analytics", "workspace", "show", "--ids", workspace_id, "--query", "customerId")
 
 
 def workspace_log_lines(subscription, record, take, since=None, bridge_only=False):

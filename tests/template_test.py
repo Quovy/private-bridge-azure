@@ -46,6 +46,7 @@ CONTRACT_PARAMETERS = {
     "smbCredentials": "string",
     "staticEgressIp": "bool",
     "natGatewayId": "string",
+    "logAnalyticsWorkspaceResourceId": "string",
     "logRetentionDays": "int",
     "keyVaultPrivateEndpoint": "bool",
     "keyVaultSubnetPrefix": "string",
@@ -1224,6 +1225,11 @@ class Network(unittest.TestCase):
 
 
 class Logs(unittest.TestCase):
+    def diagnostic_setting(self, name):
+        settings = [r for r in resources_of("Microsoft.Insights/diagnosticSettings") if r["name"] == name]
+        self.assertEqual(len(settings), 1, f"expected one diagnostic setting named {name}")
+        return settings[0]
+
     def test_environment_logs_go_through_azure_monitor(self):
         # The log-analytics destination needs listKeys().primarySharedKey, which
         # lands in the deployment history readable by any Reader on the group.
@@ -1233,18 +1239,45 @@ class Logs(unittest.TestCase):
         self.assertNotIn("sharedKey", TEMPLATE_TEXT)
 
     def test_diagnostic_setting_sends_console_and_system_logs_to_the_workspace(self):
-        setting = single("Microsoft.Insights/diagnosticSettings")
-        self.assertEqual(setting["name"], "quovy-bridge-logs")
+        setting = self.diagnostic_setting("quovy-bridge-logs")
         self.assertEqual(setting["scope"], "[resourceId('Microsoft.App/managedEnvironments', variables('environmentName'))]")
-        self.assertEqual(
-            setting["properties"]["workspaceId"],
-            "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName'))]",
-        )
+        self.assertEqual(setting["properties"]["workspaceId"], "[variables('effectiveLogWorkspaceId')]")
         categories = {log["category"]: log["enabled"] for log in setting["properties"]["logs"]}
         self.assertEqual(categories, {"ContainerAppConsoleLogs": True, "ContainerAppSystemLogs": True})
         depends = " ".join(setting["dependsOn"])
         self.assertIn("Microsoft.App/managedEnvironments", depends)
         self.assertIn("Microsoft.OperationalInsights/workspaces", depends)
+
+    def test_key_vault_diagnostic_setting_sends_audit_events_to_the_workspace(self):
+        setting = self.diagnostic_setting("quovy-bridge-vault-logs")
+        self.assertEqual(setting["scope"], "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]")
+        self.assertEqual(setting["properties"]["workspaceId"], "[variables('effectiveLogWorkspaceId')]")
+        categories = {log["category"]: log["enabled"] for log in setting["properties"]["logs"]}
+        self.assertEqual(categories, {"AuditEvent": True})
+        depends = " ".join(setting["dependsOn"])
+        self.assertIn("Microsoft.KeyVault/vaults", depends)
+        self.assertIn("Microsoft.OperationalInsights/workspaces", depends)
+
+    def test_log_workspace_is_conditional_on_external_workspace_id(self):
+        self.assertEqual(TEMPLATE["parameters"]["logAnalyticsWorkspaceResourceId"]["defaultValue"], "")
+        variables = TEMPLATE["variables"]
+        self.assertEqual(variables["logWorkspaceIdSegments"], "[split(toLower(parameters('logAnalyticsWorkspaceResourceId')), '/')]")
+        valid = variables["logWorkspaceIdIsValid"]
+        self.assertTrue(valid.startswith("[or(empty(parameters('logAnalyticsWorkspaceResourceId')), if(not(equals(length(variables('logWorkspaceIdSegments')), 9)), false(), "))
+        for index, segment in ((1, "subscriptions"), (3, "resourcegroups"), (5, "providers"), (6, "microsoft.operationalinsights"), (7, "workspaces")):
+            with self.subTest(segment=segment):
+                self.assertIn(f"equals(variables('logWorkspaceIdSegments')[{index}], '{segment}')", valid)
+        self.assertRegex(
+            variables["validLogAnalyticsWorkspaceResourceId"],
+            r"^\[if\(variables\('logWorkspaceIdIsValid'\), parameters\('logAnalyticsWorkspaceResourceId'\), fail\('logAnalyticsWorkspaceResourceId must be [^']*'\)\)\]$",
+        )
+        self.assertEqual(variables["createLogWorkspace"], "[empty(variables('validLogAnalyticsWorkspaceResourceId'))]")
+        self.assertEqual(
+            variables["effectiveLogWorkspaceId"],
+            "[if(variables('createLogWorkspace'), resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName')), variables('validLogAnalyticsWorkspaceResourceId'))]",
+        )
+        workspace = single("Microsoft.OperationalInsights/workspaces")
+        self.assertEqual(workspace["condition"], "[variables('createLogWorkspace')]")
 
 
 # Diagnostic settings, role assignments and DNS zone groups do not accept tags;
