@@ -1,6 +1,7 @@
 """list and status."""
 
 from . import (
+    addresses,
     azure,
     containerapp,
     database_credentials,
@@ -70,6 +71,7 @@ def cmd_status(args):
     if record["keyAttached"]:
         print(f"Key              {key_version_state(args.subscription, record)}")
     print(f"Health           {health_state(record)}")
+    print(f"Allowed          {allowed_state(record)}")
     print(f"Databases        {database_credentials.database_state(args.subscription, record)}")
     for index, line in enumerate(logins.login_state(args.subscription, record)):
         print(f"{'Key Vault logins' if index == 0 else '':<17}{line}")
@@ -104,6 +106,13 @@ def cmd_status(args):
     for line in [problem] if problem else log_lines:
         print(f"  {line}")
     print(f"\n{QUOVY_REMINDER}")
+
+
+def allowed_state(record):
+    current = addresses.allowed_addresses(record)
+    if not current:
+        return "none (idle until 'bridgectl.py allow add' or 'bridgectl.py connect' adds a target)"
+    return f"{len(current)} address(es) (run 'bridgectl.py allow list' to view)"
 
 
 def health_state(record):

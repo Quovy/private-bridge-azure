@@ -417,14 +417,16 @@ class RedeployTest(unittest.TestCase):
         history = {"parameters": {"azureIdentityScopes": {"type": "String", "value": '{"https://old.example.com":"api://old/.default"}'}}}
         self.assertEqual(bridgectl.redeploy_parameters(history, record)["parameters"]["azureIdentityScopes"], {"value": ""})
 
-    def test_an_empty_allowlist_is_refused_before_what_if(self):
-        # The template needs one address; the deployment's old list would re-allow what was removed.
+    def test_an_empty_allowlist_is_replayed_as_empty_list(self):
+        # Bridge 0.11.6+ connects idle with an empty allowlist; redeploy must keep [] rather than
+        # replaying the previous deployment's addresses.
         fake = FakeAzure([container_app(key_stored=True, allowed="")])
         fake.deployments = [deployment("only", "2026-10-20T00:00:00Z", {"containerImage": "x", "allowedAddresses": ["https://a"]})]
-        with fake_azure(fake), self.assertRaises(bridgectl.BridgectlError) as caught:
-            run_main(["redeploy"])
-        self.assertIn("allow add", str(caught.exception))
-        self.assertFalse([c for c in fake.az_calls if c[:3] == ["deployment", "group", "what-if"]])
+        with fake_azure(fake), mock.patch("builtins.input", return_value="yes"):
+            output = run_main(["redeploy"])
+        self.assertIn("allowedAddresses             []", output)
+        self.assertNotIn('"https://a"', output)
+        self.assertTrue([c for c in fake.az_calls if c[:3] == ["deployment", "group", "create"]])
 
     # Template parameters a redeploy replays from the last deployment: nothing in bridgectl changes them
     # afterwards. One that a command does change belongs in redeploy_parameters, or a redeploy undoes it.

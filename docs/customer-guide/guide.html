@@ -622,7 +622,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
     <thead><tr><th style="width:28%">Switch</th><th style="width:18%">Who</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td>Block outbound 443 to <code>bridge.quovy.com</code></td><td>You (firewall)</td><td>The connection drops at once; the bridge cannot reconnect.</td></tr>
-      <tr><td><code>bridgectl.py allow remove &lt;address&gt;</code></td><td>You</td><td>The bridge restarts and refuses that address. Removing the last entry needs <code>--yes</code>, because a bridge with an empty allowlist refuses to start.</td></tr>
+      <tr><td><code>bridgectl.py allow remove &lt;address&gt;</code></td><td>You</td><td>The bridge restarts and refuses that address. On bridge 0.11.6 or later, removing the last entry leaves the bridge connected idle with no targets; on older bridges it needs <code>--yes</code> because an empty allowlist refuses to start.</td></tr>
       <tr><td>Revoke a database, identity, <code>kv://</code> or file-share grant</td><td>You</td><td>The next request that needs it fails. Role changes take a few minutes to apply in Azure.</td></tr>
       <tr><td><code>bridgectl.py uninstall</code></td><td>You</td><td>Deletes the installation (see <a href="#remove">Removing the bridge</a>).</td></tr>
       <tr><td>Remove the bridge</td><td>Quovy workspace admin</td><td>Every key refused at once.</td></tr>

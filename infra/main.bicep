@@ -45,9 +45,8 @@ param containerRegistryResourceId string = ''
 @description('Address of the Quovy bridge endpoint the bridge connects to.')
 param quovyApiUrl string = 'https://bridge.quovy.com'
 
-@description('Addresses the bridge may reach: https://host[:port][/path] (or http://), mysql://host[:port][/database], rdp://host[:port], smb://server[:port]/share[/folder], kv://vault/secret. At least one.')
-@minLength(1)
-param allowedAddresses array
+@description('Addresses the bridge may reach: https://host[:port][/path] (or http://), mysql://host[:port][/database], rdp://host[:port], smb://server[:port]/share[/folder], kv://vault/secret. Empty to connect idle and add addresses later with bridgectl (bridge 0.11.6+).')
+param allowedAddresses array = []
 
 @description('Replicas to run once the bridge has its key.')
 @minValue(1)

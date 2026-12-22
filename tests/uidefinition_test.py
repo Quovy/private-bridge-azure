@@ -197,6 +197,33 @@ def address_regex(form):
     return re.compile(column["element"]["constraints"]["regex"])
 
 
+def split_arm_args(inner):
+    args, start, depth, in_string = [], 0, 0, False
+    for index, char in enumerate(inner):
+        if char == "'":
+            in_string = not in_string
+        elif not in_string:
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif char == "," and depth == 0:
+                args.append(inner[start:index].strip())
+                start = index + 1
+    args.append(inner[start:].strip())
+    return args
+
+
+def yields_array(expression):
+    body = expression[1:-1].strip() if expression.startswith("[") and expression.endswith("]") else expression.strip()
+    if body.startswith(("map(", "createArray(")) and body.endswith(")"):
+        return True
+    if body.startswith("if(") and body.endswith(")"):
+        args = split_arm_args(body[3:-1])
+        return len(args) == 3 and yields_array(args[1]) and yields_array(args[2])
+    return False
+
+
 class FormShapeTest(unittest.TestCase):
     def setUp(self):
         self.form = load_form()
@@ -418,7 +445,7 @@ class OutputParityTest(unittest.TestCase):
             elif kind == "bool":
                 self.assertTrue(expression.startswith(("[equals(", "[bool(")), f"{name} must yield a boolean")
             elif kind in ("array", "string[]"):
-                self.assertTrue(expression.startswith("[map("), f"{name} must be built with map()")
+                self.assertTrue(yields_array(expression), f"{name} must yield an array")
             else:
                 self.assertIn(kind, ("string", "securestring"), f"unexpected parameter type {kind} for {name}")
 
@@ -565,6 +592,24 @@ class AddressGridTest(unittest.TestCase):
         self.assertEqual(referenced, column_ids)
         # The portal drops empty cells from a row object, so the reference needs a fallback.
         self.assertIn("coalesce(row.address, '')", expression)
+
+    def test_add_later_checkbox_hides_grid_and_emits_empty_array(self):
+        reach = next(s for s in self.form["parameters"]["steps"] if s["name"] == "reach")
+        names = [e["name"] for e in reach["elements"]]
+        self.assertLess(names.index("addLater"), names.index("addresses"))
+        checkbox = find_element(self.form, "addLater")
+        self.assertEqual(checkbox["type"], "Microsoft.Common.CheckBox")
+        self.assertNotIn("defaultValue", checkbox)
+        info = find_element(self.form, "addLaterInfo")
+        self.assertEqual(info["type"], "Microsoft.Common.InfoBox")
+        self.assertEqual(info["visible"], "[bool(coalesce(steps('reach').addLater, false))]")
+        self.assertIn("bridgectl.py connect", info["options"]["text"])
+        grid = find_element(self.form, "addresses")
+        self.assertEqual(grid["visible"], "[not(bool(coalesce(steps('reach').addLater, false)))]")
+        self.assertEqual(
+            self.form["parameters"]["outputs"]["allowedAddresses"],
+            "[if(bool(coalesce(steps('reach').addLater, false)), createArray(), map(steps('reach').addresses, (row) => coalesce(row.address, '')))]",
+        )
 
     def test_accepts_what_env_ts_accepts(self):
         for address in VALID_ADDRESSES:

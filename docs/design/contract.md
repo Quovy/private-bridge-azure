@@ -54,7 +54,7 @@ Scope: resource group. Type is the ARM type in `infra/main.json` (`@secure()` st
 | `allowUnpinnedImage` | bool | `false` | Rehearsals only; not in the form. |
 | `containerRegistryResourceId` | string | `''` | Empty: the app pulls from Quovy's registry without signing in. When set (your own registry, opt-in): `AcrPull` for the bridge identity on that registry, and the app pulls with that identity. |
 | `quovyApiUrl` | string | `https://bridge.quovy.com` | The host serves only the bridge API. |
-| `allowedAddresses` | array | required | At least one (the bridge exits when it may reach nothing). Joined with `,` into `BRIDGE_ALLOWED_ORIGINS`. |
+| `allowedAddresses` | array | `[]` | Joined with `,` into `BRIDGE_ALLOWED_ORIGINS`. Empty connects idle until addresses are added with `bridgectl` (bridge 0.11.6+; older bridges exit when empty). |
 | `replicas` | int | `2` | 1-5. |
 | `bridgeKey` | securestring | `''` | Written only as the secret `quovy-bridge-key` (never a tag, output or env value); must start with `qbr_`. Sets `BRIDGE_KEY_VERSION` from the new secret version so a new key rolls a revision. |
 | `keyStored` | bool | `false` | The key is already in the vault. With `keyStored` or `bridgeKey` the bridge starts; with neither it is parked (see below). |
@@ -372,7 +372,9 @@ given. Hidden prompts are exempt: a secret is never echoed back. `scripts/prefli
   narrower ones, and warns on a bare `https://<account>.file.core.windows.net` (every share of the
   account). `allow list` marks a covered entry `(narrows nothing: <broader> allows all of it)`, a bare
   account `(every file share in that storage account)` and an entry the grammar refuses.
-  `allow remove` of the last entry under an origin that has an identity scope drops that scope in the
+  `allow remove` of the last entry is allowed without `--yes` when `releases.json` shows the
+  installed bridge is 0.11.6 or later (which connects idle); on older or unlisted images it
+  refuses unless `--yes` is passed. `allow remove` of the last entry under an origin that has an identity scope drops that scope in the
   same PATCH: the bridge would start with it, but a later `allow add` would sign requests with it
   unasked. An unreadable `BRIDGE_AZURE_IDENTITY_SCOPES` is left as it is.
 - **`identity-scope list|add|remove <origin> [--scope <uri>/.default]`** rewrites only

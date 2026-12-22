@@ -120,7 +120,9 @@ Private bridges) and copies the key it shows once. Then open the link `install` 
 3. **What the bridge may reach.** One row per address: `https://host[/path]` for a
    server, `mysql://host:port/database` for a database, `rdp://host[:port]` for a
    Windows machine, `smb://server/share[/folder]` for a Windows file share and
-   `kv://vault/secret` for a login kept in your Key Vault. The wizard needs at least one row.
+   `kv://vault/secret` for a login kept in your Key Vault. Or tick **Add addresses later with
+   bridgectl** to install with an empty allowlist (bridge 0.11.6+ connects idle) and add targets
+   afterwards with `bridgectl.py connect` or `bridgectl.py allow add`.
 4. **Advanced** (only with **Show advanced settings** ticked). Defaults for everything else:
    name prefix, health check port, proxy, private certificate authority, fixed outbound IP, Key
    Vault private endpoint, purge protection, log retention. With your own registry (`install
@@ -217,7 +219,9 @@ then click the button and fill in the form:
 3. **What the bridge may reach.** One row per address: `https://host[/path]` for a
    server, `mysql://host:port/database` for a database, `rdp://host[:port]` for a
    Windows machine, `smb://server/share[/folder]` for a Windows file share and
-   `kv://vault/secret` for a login kept in your Key Vault. The wizard needs at least one row.
+   `kv://vault/secret` for a login kept in your Key Vault. Or tick **Add addresses later with
+   bridgectl** to install with an empty allowlist (bridge 0.11.6+ connects idle) and add targets
+   afterwards with `bridgectl.py connect` or `bridgectl.py allow add`.
 4. **Advanced.** The release's image reference (preset to Quovy's registry; your copy and your
    registry only if you imported it), and an outbound proxy or a fixed outbound IP address if
    you need them.

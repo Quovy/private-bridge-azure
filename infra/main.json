@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "3198255262827647057"
+      "templateHash": "4118527072685521667"
     }
   },
   "parameters": {
@@ -107,9 +107,9 @@
     },
     "allowedAddresses": {
       "type": "array",
-      "minLength": 1,
+      "defaultValue": [],
       "metadata": {
-        "description": "Addresses the bridge may reach: https://host[:port][/path] (or http://), mysql://host[:port][/database], rdp://host[:port], smb://server[:port]/share[/folder], kv://vault/secret. At least one."
+        "description": "Addresses the bridge may reach: https://host[:port][/path] (or http://), mysql://host[:port][/database], rdp://host[:port], smb://server[:port]/share[/folder], kv://vault/secret. Empty to connect idle and add addresses later with bridgectl (bridge 0.11.6+)."
       }
     },
     "replicas": {
