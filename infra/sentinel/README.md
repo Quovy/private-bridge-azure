@@ -223,7 +223,7 @@ let netFlows = NTANetAnalytics
         L4Protocol,
         FlowStatus,
         IsDropped,
-        NSGRule,
+        NSGRules,
         AllowedOutFlows,
         DeniedOutFlows;
 let appLogs = ContainerAppConsoleLogs
@@ -244,7 +244,7 @@ netFlows
     L4Protocol,
     FlowStatus,
     IsDropped,
-    NSGRule,
+    NSGRules,
     AllowedOutFlows,
     DeniedOutFlows,
     LogLines,
@@ -267,7 +267,7 @@ AzureDiagnostics
     KeyVault = Resource,
     SecretName,
     CallerIPAddress,
-    CallerIdentity = coalesce(identity_claim_oid_g, identity_claim_appid_g, identity_claim_upn_s),
+    CallerIdentity = coalesce(tostring(identity_claim_oid_g), tostring(identity_claim_appid_g), identity_claim_upn_s),
     ResultType,
     ResultSignature,
     httpStatusCode_d,

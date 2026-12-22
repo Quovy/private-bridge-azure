@@ -173,7 +173,8 @@ resource auditTable 'Microsoft.OperationalInsights/workspaces/tables@2022-10-01'
 resource dcr 'Microsoft.Insights/dataCollectionRules@2023-03-11' = {
   name: dcrName
   location: location
-  kind: 'Direct'
+  // Direct DCRs use a built-in ingestion endpoint and cannot be combined with a custom DCE (AMPLS).
+  kind: empty(validDataCollectionEndpointId) ? 'Direct' : null
   tags: tags
   properties: {
     description: 'Direct Logs Ingestion DCR for Quovy Private Bridge audit events.'

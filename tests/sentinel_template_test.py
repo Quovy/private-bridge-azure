@@ -105,7 +105,11 @@ class SentinelTemplateTest(unittest.TestCase):
     def test_direct_dcr_configuration_and_stream_parity(self) -> None:
         dcr = self._single("Microsoft.Insights/dataCollectionRules")
         self.assertEqual(dcr["apiVersion"], "2023-03-11")
-        self.assertEqual(dcr["kind"], "Direct")
+        # Direct when using the DCR's managed endpoint; omitted when bound to an AMPLS DCE.
+        self.assertEqual(
+            dcr["kind"],
+            "[if(empty(variables('validDataCollectionEndpointId')), 'Direct', null())]",
+        )
 
         props = dcr["properties"]
         stream_decls = props["streamDeclarations"]
