@@ -67,6 +67,10 @@ Scope: resource group. Type is the ARM type in `infra/main.json` (`@secure()` st
 | `natGatewayId` | string | `''` | Your NAT gateway, attached to the bridge subnet. Only without `staticEgressIp`; both set is a `fail()`. Kept or detached on each deployment like `networkSecurityGroupId`; `redeploy` passes the gateway on the subnet now, or none with `staticEgressIp`. Must be a `Microsoft.Network/natGateways` resource ID, enforced with `fail()`. |
 | `logAnalyticsWorkspaceResourceId` | string | `''` | Optional resource ID of an existing Log Analytics or Microsoft Sentinel workspace (same or another subscription). When set, the template skips creating `<baseName>-logs` and routes both `quovy-bridge-logs` and `quovy-bridge-vault-logs` there. Must be a `Microsoft.OperationalInsights/workspaces` resource ID, enforced with `fail()`. |
 | `logRetentionDays` | int | `90` | Used only when creating `<baseName>-logs` (`logAnalyticsWorkspaceResourceId` is empty). |
+| `sentinelLogsEndpoint` | string | `''` | Optional Data Collection Endpoint (DCE) or DCR Logs Ingestion URI (`https://<host>.monitor.azure.com`) for Microsoft Sentinel audit export (`BRIDGE_SENTINEL_ENDPOINT`, trailing `/` stripped). Set together with `sentinelDcrImmutableId`, or leave both empty; enforced with `fail()`. |
+| `sentinelDcrImmutableId` | string | `''` | Optional immutable ID (`dcr-<32 lowercase hex>`) of the Sentinel Data Collection Rule (`BRIDGE_SENTINEL_DCR_ID`). Set together with `sentinelLogsEndpoint`, or leave both empty; enforced with `fail()`. |
+| `sentinelStreamName` | string | `Custom-QuovyBridgeAudit_CL` | Custom Logs Ingestion API stream name (`BRIDGE_SENTINEL_STREAM`, `Custom-<name>_CL`). Set on the container only when Sentinel is configured; enforced with `fail()`. |
+| `sentinelDcrResourceId` | string | `''` | Optional `Microsoft.Insights/dataCollectionRules` resource ID (same or another subscription) so `sentinel-access.bicep` grants the bridge identity `Monitoring Metrics Publisher` (`3913510d-42f4-4e42-8a64-420c390055eb`) on it. Requires Sentinel configured; leave empty if a SOC admin grants the role separately. Enforced with `fail()`. |
 | `keyVaultPrivateEndpoint` | bool | `false` | Vault reachable only through a private endpoint: vault subnet, endpoint, `privatelink.vaultcore.azure.net` zone linked to the network, vault `publicNetworkAccess: Disabled` and `defaultAction: Deny`. |
 | `keyVaultSubnetPrefix` | string | `10.0.250.32/28` | A second, undelegated subnet: a subnet delegated to `Microsoft.App/environments` cannot hold a private endpoint's network interface. |
 | `keyVaultSubnetNetworkSecurityGroupId` | string | `''` | Your network security group, attached to the vault subnet. Used only with `keyVaultPrivateEndpoint`. Kept or detached on each deployment like `networkSecurityGroupId`; `redeploy` passes the group on the vault subnet now. Must be a `Microsoft.Network/networkSecurityGroups` resource ID, enforced with `fail()`. |
@@ -114,9 +118,9 @@ when that box is ticked; unticked, every parameter it sets deploys the default i
   `ContainerAppSystemLogs` to the workspace. Never the `log-analytics` destination: it needs
   the workspace's shared key, which would land in deployment history.
 - Container app: no ingress, the bridge identity, 0.25 CPU / 0.5Gi per container, single revision
-  mode. It depends on the vault role assignment, the registry grant, the vault endpoint and the
-  release import, because Container Apps resolves the image and the secret references while it
-  creates the app.
+  mode. It depends on the vault role assignment, the registry grant, the Sentinel DCR role
+  assignment, the vault endpoint and the release import, because Container Apps resolves the image
+  and the secret references while it creates the app.
 
 The bridge container's environment is `QUOVY_API_URL`, `BRIDGE_ALLOWED_ORIGINS`,
 `AZURE_CLIENT_ID` (the bridge identity's client id), `BRIDGE_AZURE_RESOURCE_ID` (the container
@@ -130,7 +134,9 @@ so it also reads installations from before the diagnostic-setting route.
 Modules: `network.bicep` (new network, NAT gateway, public IP, and the call to `subnet.bicep`,
 which writes both subnets in the network's own resource group), `vault-endpoint.bicep`,
 `release-import.bicep` (before the app) and `import-job.bicep` (after it; one module would be a
-dependency cycle). `registry-access.bicep` makes one registry role assignment per call. Modules
+dependency cycle). `registry-access.bicep` makes one registry role assignment per call, and `sentinel-access.bicep`
+grants `Monitoring Metrics Publisher` (`3913510d-42f4-4e42-8a64-420c390055eb`) on an existing
+Data Collection Rule in any subscription or resource group. Modules
 are wired with ids built from names and explicit `dependsOn`, not module outputs, so what-if can
 show values before the resources exist; every `fail()` check is in `main.bicep`.
 
@@ -456,9 +462,19 @@ given. Hidden prompts are exempt: a secret is never echoed back. `scripts/prefli
   (Basics becomes a step with a resource scope, the image fields dropped, the network choice
   dropped in favour of those presets, and the bridge and Key Vault subnet fields starting at the
   chosen prefixes). It prints the portal link. `preflight` checks `templateSpecs/write` and `templateSpecs/versions/write`.
+- **`sentinel`** `set`, `status`, `clear` configures higher-level Quovy audit log export to
+  Microsoft Sentinel via Azure Monitor Logs Ingestion API (`BRIDGE_SENTINEL_ENDPOINT`,
+  `BRIDGE_SENTINEL_DCR_ID`, `BRIDGE_SENTINEL_STREAM`). `set` validates `--endpoint`, `--dcr-id`,
+  `--stream` (default `Custom-QuovyBridgeAudit_CL`) and optional `--dcr-resource-id`, gates on
+  bridge 0.11.7+ unless `--yes`, idempotently grants `Monitoring Metrics Publisher` on the DCR
+  when `--dcr-resource-id` is given, and PATCHes the container app. `status` prints the current
+  configuration (and checks the DCR role when `--dcr-resource-id` is passed). `clear` removes the
+  three env vars and leaves any DCR role assignment in place unless `--dcr-resource-id` is given.
 - **`redeploy`** replays the last successful bridge deployment, except that `keyStored`,
   `healthPort` (0 when the env var is absent; `--health-port` overrides it), `allowedAddresses`,
-  `containerImage`, `databaseCredentialsStored`, `smbCredentials`, `azureIdentityScopes`, `pullTokenStored`
+  `containerImage`, `databaseCredentialsStored`, `smbCredentials`, `azureIdentityScopes`,
+  `sentinelLogsEndpoint`, `sentinelDcrImmutableId`, `sentinelStreamName`, `sentinelDcrResourceId`
+  (cleared to `''` if Sentinel is not configured on the running app), `pullTokenStored`
   (with a job, also its `importJobImage`, `pullTokenName` and `autoUpgrade`) and the Datadog parameters
   come from the running installation, since `set-key`, `set-database-credentials`, `allow`, `smb-login`, `identity-scope`, `upgrade` and
   the import job change them after a deployment. `networkSecurityGroupId`, `routeTableId`, `serviceEndpoints` and `natGatewayId`

@@ -26,7 +26,7 @@ class ParserTest(unittest.TestCase):
         commands = parser._subparsers._group_actions[0].choices
         self.assertEqual(
             set(commands),
-            {"preflight", "install", "list", "status", "set-key", "set-database-credentials", "connect", "connections", "set-datadog-key", "import-image", "allow", "identity-scope", "logs", "upgrade", "rotate", "grant-storage", "grant-secret", "store-login", "smb-login", "redeploy", "set-pull-token", "uninstall"},
+            {"preflight", "install", "list", "status", "set-key", "set-database-credentials", "connect", "connections", "set-datadog-key", "import-image", "allow", "identity-scope", "logs", "upgrade", "rotate", "grant-storage", "grant-secret", "store-login", "smb-login", "redeploy", "set-pull-token", "sentinel", "uninstall"},
         )
 
 

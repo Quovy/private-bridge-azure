@@ -141,6 +141,21 @@ KV_MIN_BRIDGE_VERSION = (0, 8, 0)
 SMB_MIN_BRIDGE_VERSION = (0, 10, 0)
 # The first bridge that connects idle with an empty BRIDGE_ALLOWED_ORIGINS; an older one refuses to start.
 EMPTY_ALLOWLIST_MIN_BRIDGE_VERSION = (0, 11, 6)
+# The first bridge that exports audit logs to Microsoft Sentinel via Azure Monitor Logs Ingestion API.
+SENTINEL_MIN_BRIDGE_VERSION = (0, 11, 7)
+SENTINEL_ENDPOINT_ENV_NAME = "BRIDGE_SENTINEL_ENDPOINT"
+SENTINEL_DCR_ID_ENV_NAME = "BRIDGE_SENTINEL_DCR_ID"
+SENTINEL_STREAM_ENV_NAME = "BRIDGE_SENTINEL_STREAM"
+SENTINEL_DEFAULT_STREAM = "Custom-QuovyBridgeAudit_CL"
+SENTINEL_ENDPOINT_RE = re.compile(r"^https://[a-z0-9-]+(\.[a-z0-9-]+)*\.monitor\.azure\.com/?$")
+SENTINEL_DCR_ID_RE = re.compile(r"^dcr-[0-9a-f]{32}$")
+SENTINEL_STREAM_RE = re.compile(r"^Custom-[A-Za-z0-9_]+_CL$")
+SENTINEL_DCR_RESOURCE_ID_RE = re.compile(
+    r"^/subscriptions/([^/]+)/resourceGroups/(?:[^/]+)/providers/"
+    r"Microsoft\.Insights/dataCollectionRules/([^/]+)$",
+    re.IGNORECASE,
+)
+MONITORING_METRICS_PUBLISHER_ROLE = "Monitoring Metrics Publisher"
 SMB_PORT = 445
 SMB_ADDRESS_RE = re.compile(r"^smb://([^/:?#@\\]+)(?::(\d{1,5}))?/([^?#]*)$", re.IGNORECASE)
 # Windows refuses these in a file or folder name; a control character can split a log line.

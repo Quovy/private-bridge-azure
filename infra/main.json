@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "10617867126068431521"
+      "templateHash": "16731627377484319971"
     }
   },
   "parameters": {
@@ -196,6 +196,34 @@
       "defaultValue": 90,
       "metadata": {
         "description": "How long Log Analytics keeps the bridge logs. Used only when creating a new workspace (logAnalyticsWorkspaceResourceId is empty)."
+      }
+    },
+    "sentinelLogsEndpoint": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Data Collection Endpoint (DCE) or DCR Logs Ingestion URI for Microsoft Sentinel audit export (https://<host>.monitor.azure.com). Set together with sentinelDcrImmutableId."
+      }
+    },
+    "sentinelDcrImmutableId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Immutable ID of the Microsoft Sentinel Data Collection Rule (dcr-<32 lowercase hex characters>). Set together with sentinelLogsEndpoint."
+      }
+    },
+    "sentinelStreamName": {
+      "type": "string",
+      "defaultValue": "Custom-QuovyBridgeAudit_CL",
+      "metadata": {
+        "description": "Optional. Custom Logs Ingestion API stream name for Microsoft Sentinel audit export (Custom-<name>_CL). Used only when sentinelLogsEndpoint and sentinelDcrImmutableId are set."
+      }
+    },
+    "sentinelDcrResourceId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Resource ID of the Microsoft Sentinel Data Collection Rule (/subscriptions/.../resourceGroups/.../providers/Microsoft.Insights/dataCollectionRules/<name>) so the template grants the bridge identity Monitoring Metrics Publisher on it. Leave empty if a SOC admin grants the role separately."
       }
     },
     "keyVaultPrivateEndpoint": {
@@ -405,6 +433,23 @@
     "logWorkspaceIdIsValid": "[or(empty(parameters('logAnalyticsWorkspaceResourceId')), if(not(equals(length(variables('logWorkspaceIdSegments')), 9)), false(), and(and(and(and(and(and(and(and(empty(variables('logWorkspaceIdSegments')[0]), equals(variables('logWorkspaceIdSegments')[1], 'subscriptions')), not(empty(variables('logWorkspaceIdSegments')[2]))), equals(variables('logWorkspaceIdSegments')[3], 'resourcegroups')), not(empty(variables('logWorkspaceIdSegments')[4]))), equals(variables('logWorkspaceIdSegments')[5], 'providers')), equals(variables('logWorkspaceIdSegments')[6], 'microsoft.operationalinsights')), equals(variables('logWorkspaceIdSegments')[7], 'workspaces')), not(empty(variables('logWorkspaceIdSegments')[8])))))]",
     "validLogAnalyticsWorkspaceResourceId": "[if(variables('logWorkspaceIdIsValid'), parameters('logAnalyticsWorkspaceResourceId'), fail('logAnalyticsWorkspaceResourceId must be a Log Analytics workspace resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<name>), or empty'))]",
     "createLogWorkspace": "[empty(variables('validLogAnalyticsWorkspaceResourceId'))]",
+    "sentinelEndpointTrimmed": "[if(endsWith(parameters('sentinelLogsEndpoint'), '/'), take(parameters('sentinelLogsEndpoint'), max(sub(length(parameters('sentinelLogsEndpoint')), 1), 0)), parameters('sentinelLogsEndpoint'))]",
+    "sentinelEndpointHost": "[if(startsWith(variables('sentinelEndpointTrimmed'), 'https://'), substring(variables('sentinelEndpointTrimmed'), 8), '')]",
+    "sentinelEndpointIsValid": "[or(empty(parameters('sentinelLogsEndpoint')), and(and(and(and(and(and(and(and(and(and(and(startsWith(variables('sentinelEndpointTrimmed'), 'https://'), endsWith(variables('sentinelEndpointTrimmed'), '.monitor.azure.com')), greater(length(variables('sentinelEndpointHost')), length('.monitor.azure.com'))), equals(toLower(variables('sentinelEndpointHost')), variables('sentinelEndpointHost'))), not(contains(variables('sentinelEndpointHost'), '/'))), not(contains(variables('sentinelEndpointHost'), '?'))), not(contains(variables('sentinelEndpointHost'), '#'))), not(contains(variables('sentinelEndpointHost'), ':'))), not(contains(variables('sentinelEndpointHost'), ' '))), not(contains(variables('sentinelEndpointHost'), '..'))), not(startsWith(variables('sentinelEndpointHost'), '.'))), not(startsWith(variables('sentinelEndpointHost'), '-'))))]",
+    "sentinelDcrImmutableIdIsValid": "[or(empty(parameters('sentinelDcrImmutableId')), and(and(equals(length(parameters('sentinelDcrImmutableId')), 36), startsWith(parameters('sentinelDcrImmutableId'), 'dcr-')), equals(toLower(parameters('sentinelDcrImmutableId')), parameters('sentinelDcrImmutableId'))))]",
+    "validSentinelLogsEndpoint": "[if(not(equals(empty(parameters('sentinelLogsEndpoint')), empty(parameters('sentinelDcrImmutableId')))), fail('Set both sentinelLogsEndpoint and sentinelDcrImmutableId, or leave both empty'), if(variables('sentinelEndpointIsValid'), variables('sentinelEndpointTrimmed'), fail('sentinelLogsEndpoint must be an Azure Monitor Logs Ingestion URI (https://<host>.monitor.azure.com), or empty')))]",
+    "validSentinelDcrImmutableId": "[if(variables('sentinelDcrImmutableIdIsValid'), parameters('sentinelDcrImmutableId'), fail('sentinelDcrImmutableId must be a Data Collection Rule immutable ID (dcr-<32 lowercase hex characters>), or empty'))]",
+    "sentinelConfigured": "[and(not(empty(variables('validSentinelLogsEndpoint'))), not(empty(variables('validSentinelDcrImmutableId'))))]",
+    "sentinelStreamNameIsValid": "[and(and(and(and(startsWith(parameters('sentinelStreamName'), 'Custom-'), endsWith(parameters('sentinelStreamName'), '_CL')), greater(length(parameters('sentinelStreamName')), 10)), not(contains(parameters('sentinelStreamName'), ' '))), not(contains(parameters('sentinelStreamName'), '/')))]",
+    "validSentinelStreamName": "[if(not(variables('sentinelConfigured')), parameters('sentinelStreamName'), if(variables('sentinelStreamNameIsValid'), parameters('sentinelStreamName'), fail('sentinelStreamName must match Custom-<name>_CL (for example Custom-QuovyBridgeAudit_CL)')))]",
+    "sentinelDcrIdSegments": "[split(toLower(parameters('sentinelDcrResourceId')), '/')]",
+    "sentinelDcrIdIsValid": "[or(empty(parameters('sentinelDcrResourceId')), if(not(equals(length(variables('sentinelDcrIdSegments')), 9)), false(), and(and(and(and(and(and(and(and(empty(variables('sentinelDcrIdSegments')[0]), equals(variables('sentinelDcrIdSegments')[1], 'subscriptions')), not(empty(variables('sentinelDcrIdSegments')[2]))), equals(variables('sentinelDcrIdSegments')[3], 'resourcegroups')), not(empty(variables('sentinelDcrIdSegments')[4]))), equals(variables('sentinelDcrIdSegments')[5], 'providers')), equals(variables('sentinelDcrIdSegments')[6], 'microsoft.insights')), equals(variables('sentinelDcrIdSegments')[7], 'datacollectionrules')), not(empty(variables('sentinelDcrIdSegments')[8])))))]",
+    "validSentinelDcrResourceId": "[if(and(not(empty(parameters('sentinelDcrResourceId'))), not(variables('sentinelConfigured'))), fail('sentinelDcrResourceId requires both sentinelLogsEndpoint and sentinelDcrImmutableId'), if(variables('sentinelDcrIdIsValid'), parameters('sentinelDcrResourceId'), fail('sentinelDcrResourceId must be a Data Collection Rule resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Insights/dataCollectionRules/<name>), or empty')))]",
+    "grantSentinelDcrAccess": "[not(empty(variables('validSentinelDcrResourceId')))]",
+    "sentinelDcrParts": "[split(variables('validSentinelDcrResourceId'), '/')]",
+    "sentinelDcrSubscriptionId": "[if(variables('grantSentinelDcrAccess'), variables('sentinelDcrParts')[2], subscription().subscriptionId)]",
+    "sentinelDcrResourceGroup": "[if(variables('grantSentinelDcrAccess'), variables('sentinelDcrParts')[4], resourceGroup().name)]",
+    "sentinelDcrName": "[if(variables('grantSentinelDcrAccess'), variables('sentinelDcrParts')[8], '')]",
     "suffix": "[uniqueString(subscription().subscriptionId, resourceGroup().id, parameters('baseName'))]",
     "keyVaultName": "[take(format('{0}-{1}', variables('validBaseName'), variables('suffix')), 24)]",
     "logWorkspaceName": "[format('{0}-logs', parameters('baseName'))]",
@@ -435,6 +480,7 @@
     "importLines": "[if(not(variables('importJobEnabled')), createArray(), if(not(variables('importChecked')), createArray(), concat(createArray(format('{0} {1} signed', split(split(split(parameters('containerImage'), '@')[0], '/')[1], ':')[0], split(parameters('containerImage'), '@')[1]), format('{0} {1} signed', split(split(split(parameters('importJobImage'), '@')[0], '/')[1], ':')[0], split(parameters('importJobImage'), '@')[1])), if(variables('runDatadogAgent'), createArray(format('{0} {1} unsigned', split(split(split(parameters('datadogAgentImage'), '@')[0], '/')[1], ':')[0], split(parameters('datadogAgentImage'), '@')[1])), createArray()))))]",
     "keyVaultSecretsUserRoleDefinitionId": "4633458b-17de-408a-b874-0445c86b69e6",
     "acrPullRoleDefinitionId": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+    "monitoringMetricsPublisherRoleDefinitionId": "3913510d-42f4-4e42-8a64-420c390055eb",
     "effectiveLogWorkspaceId": "[if(variables('createLogWorkspace'), resourceId('Microsoft.OperationalInsights/workspaces', variables('logWorkspaceName')), variables('validLogAnalyticsWorkspaceResourceId'))]",
     "bridgeSubnetId": "[if(variables('useExistingNetwork'), format('{0}/subnets/{1}', parameters('virtualNetworkResourceId'), variables('subnetName')), resourceId('Microsoft.Network/virtualNetworks/subnets', variables('vnetName'), variables('subnetName')))]",
     "virtualNetworkId": "[if(variables('useExistingNetwork'), parameters('virtualNetworkResourceId'), resourceId('Microsoft.Network/virtualNetworks', variables('vnetName')))]",
@@ -449,6 +495,7 @@
     "customCaVolumes": "[if(variables('useCustomCa'), createArray(createObject('name', 'custom-ca', 'storageType', 'Secret', 'secrets', createArray(createObject('secretRef', 'custom-ca', 'path', 'ca.pem')))), createArray())]",
     "customCaVolumeMounts": "[if(variables('useCustomCa'), createArray(createObject('volumeName', 'custom-ca', 'mountPath', '/etc/quovy')), createArray())]",
     "healthEnv": "[if(equals(parameters('healthPort'), 0), createArray(), createArray(createObject('name', 'BRIDGE_HEALTH_PORT', 'value', string(parameters('healthPort')))))]",
+    "sentinelEnv": "[if(variables('sentinelConfigured'), createArray(createObject('name', 'BRIDGE_SENTINEL_ENDPOINT', 'value', variables('validSentinelLogsEndpoint')), createObject('name', 'BRIDGE_SENTINEL_DCR_ID', 'value', variables('validSentinelDcrImmutableId')), createObject('name', 'BRIDGE_SENTINEL_STREAM', 'value', variables('validSentinelStreamName'))), createArray())]",
     "databaseCredentialsEnv": "[if(parameters('databaseCredentialsStored'), createArray(createObject('name', 'BRIDGE_DATABASE_CREDENTIALS', 'secretRef', 'database-credentials')), createArray())]",
     "parkedCommand": [
       "/bin/sh",
@@ -858,7 +905,7 @@
           "secrets": "[concat(if(variables('keyAvailable'), createArray(createObject('name', 'bridge-key', 'keyVaultUrl', format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), '2023-07-01').vaultUri, variables('bridgeKeySecretName')), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))), createArray()), variables('customCaSecrets'), if(parameters('databaseCredentialsStored'), createArray(createObject('name', 'database-credentials', 'keyVaultUrl', format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), '2023-07-01').vaultUri, variables('databaseCredentialsSecretName')), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))), createArray()), concat(if(parameters('datadogApiKeyStored'), createArray(createObject('name', 'datadog-api-key', 'keyVaultUrl', format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), '2023-07-01').vaultUri, variables('datadogApiKeySecretName')), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))), createArray()), if(variables('runDatadogAgent'), createArray(createObject('name', 'datadog-checks', 'value', variables('datadogHttpCheck'))), createArray())))]"
         },
         "template": {
-          "containers": "[concat(createArray(createObject('name', 'quovy-bridge', 'image', variables('pinnedImage'), 'command', if(variables('keyAvailable'), null(), variables('parkedCommand')), 'env', concat(createArray(createObject('name', 'QUOVY_API_URL', 'value', parameters('quovyApiUrl')), createObject('name', 'BRIDGE_ALLOWED_ORIGINS', 'value', join(parameters('allowedAddresses'), ',')), createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').clientId), createObject('name', 'BRIDGE_AZURE_RESOURCE_ID', 'value', resourceId('Microsoft.App/containerApps', parameters('baseName')))), if(variables('keyAvailable'), concat(createArray(createObject('name', 'QUOVY_BRIDGE_KEY', 'secretRef', 'bridge-key')), if(variables('keyGiven'), createArray(createObject('name', 'BRIDGE_KEY_VERSION', 'value', last(split(reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), variables('bridgeKeySecretName')), '2023-07-01').secretUriWithVersion, '/')))), createArray())), createArray()), variables('scopesEnv'), variables('proxyEnv'), variables('noProxyEnv'), variables('customCaEnv'), variables('healthEnv'), variables('databaseCredentialsEnv'), variables('smbCredentialsEnv'), variables('datadogKeysEnv')), 'probes', variables('livenessProbes'), 'resources', createObject('cpu', json('0.25'), 'memory', '0.5Gi'), 'volumeMounts', concat(variables('customCaVolumeMounts'), variables('datadogKeysVolumeMounts')))), variables('datadogAgentContainers'))]",
+          "containers": "[concat(createArray(createObject('name', 'quovy-bridge', 'image', variables('pinnedImage'), 'command', if(variables('keyAvailable'), null(), variables('parkedCommand')), 'env', concat(createArray(createObject('name', 'QUOVY_API_URL', 'value', parameters('quovyApiUrl')), createObject('name', 'BRIDGE_ALLOWED_ORIGINS', 'value', join(parameters('allowedAddresses'), ',')), createObject('name', 'AZURE_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').clientId), createObject('name', 'BRIDGE_AZURE_RESOURCE_ID', 'value', resourceId('Microsoft.App/containerApps', parameters('baseName')))), if(variables('keyAvailable'), concat(createArray(createObject('name', 'QUOVY_BRIDGE_KEY', 'secretRef', 'bridge-key')), if(variables('keyGiven'), createArray(createObject('name', 'BRIDGE_KEY_VERSION', 'value', last(split(reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), variables('bridgeKeySecretName')), '2023-07-01').secretUriWithVersion, '/')))), createArray())), createArray()), variables('scopesEnv'), variables('proxyEnv'), variables('noProxyEnv'), variables('customCaEnv'), variables('healthEnv'), variables('databaseCredentialsEnv'), variables('smbCredentialsEnv'), variables('datadogKeysEnv'), variables('sentinelEnv')), 'probes', variables('livenessProbes'), 'resources', createObject('cpu', json('0.25'), 'memory', '0.5Gi'), 'volumeMounts', concat(variables('customCaVolumeMounts'), variables('datadogKeysVolumeMounts')))), variables('datadogAgentContainers'))]",
           "volumes": "[concat(variables('customCaVolumes'), variables('datadogVolumes'), variables('datadogKeysVolumes'))]",
           "scale": {
             "minReplicas": "[if(variables('keyAvailable'), parameters('replicas'), 0)]",
@@ -876,6 +923,7 @@
         "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', variables('registrySubscriptionId'), variables('registryResourceGroup')), 'Microsoft.Resources/deployments', format('registry-access-{0}', uniqueString(parameters('containerRegistryResourceId'))))]",
         "[resourceId('Microsoft.Resources/deployments', format('{0}-release-import', parameters('baseName')))]",
         "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), variables('keyVaultSecretsUserRoleDefinitionId')))]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', variables('sentinelDcrSubscriptionId'), variables('sentinelDcrResourceGroup')), 'Microsoft.Resources/deployments', format('sentinel-access-{0}', uniqueString(variables('validSentinelDcrResourceId'))))]",
         "[resourceId('Microsoft.Resources/deployments', format('{0}-vault-endpoint', parameters('baseName')))]"
       ]
     },
@@ -1588,6 +1636,78 @@
               "apiVersion": "2022-04-01",
               "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('registryName'))]",
               "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('registryName')), parameters('principalId'), parameters('roleDefinitionId'))]",
+              "properties": {
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('roleDefinitionId'))]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]"
+      ]
+    },
+    {
+      "condition": "[variables('grantSentinelDcrAccess')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('sentinel-access-{0}', uniqueString(variables('validSentinelDcrResourceId')))]",
+      "subscriptionId": "[variables('sentinelDcrSubscriptionId')]",
+      "resourceGroup": "[variables('sentinelDcrResourceGroup')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "dcrName": {
+            "value": "[variables('sentinelDcrName')]"
+          },
+          "principalId": {
+            "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]"
+          },
+          "roleDefinitionId": {
+            "value": "[variables('monitoringMetricsPublisherRoleDefinitionId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.48.1.52935",
+              "templateHash": "4557846314354172336"
+            }
+          },
+          "parameters": {
+            "dcrName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the existing Data Collection Rule receiving Quovy bridge audit logs."
+              }
+            },
+            "principalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal ID of the identity that gets the role."
+              }
+            },
+            "roleDefinitionId": {
+              "type": "string",
+              "metadata": {
+                "description": "Built-in role definition ID granted on the Data Collection Rule."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Insights/dataCollectionRules', parameters('dcrName'))]",
+              "name": "[guid(resourceId('Microsoft.Insights/dataCollectionRules', parameters('dcrName')), parameters('principalId'), parameters('roleDefinitionId'))]",
               "properties": {
                 "principalId": "[parameters('principalId')]",
                 "principalType": "ServicePrincipal",

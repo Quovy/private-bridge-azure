@@ -650,6 +650,68 @@
               "required": true
             },
             "visible": "[and(bool(coalesce(basics('showAdvanced'), false)), empty(steps('advanced').logAnalyticsWorkspaceResourceId))]"
+          },
+          {
+            "name": "enableSentinelAudit",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "Export Quovy audit logs to Microsoft Sentinel (Data Collection Rule)",
+            "toolTip": "Tick to send structured Quovy audit events (tool calls, bridge sessions) to a custom Log Analytics table (QuovyBridgeAudit_CL) through Azure Monitor Logs Ingestion API. You can also configure this after install with bridgectl.py sentinel set.",
+            "constraints": {
+              "required": false
+            },
+            "visible": "[bool(coalesce(basics('showAdvanced'), false))]"
+          },
+          {
+            "name": "sentinelLogsEndpoint",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Sentinel Logs Ingestion endpoint URI",
+            "placeholder": "https://dce-quovy-xxxx.eastus2-1.ingest.monitor.azure.com",
+            "toolTip": "Data Collection Endpoint (DCE) or DCR Logs Ingestion URI (https://<host>.monitor.azure.com).",
+            "constraints": {
+              "required": true,
+              "regex": "^https://[a-z0-9-]+(\\.[a-z0-9-]+)*\\.monitor\\.azure\\.com/?$",
+              "validationMessage": "Enter an Azure Monitor Logs Ingestion URI (https://<host>.monitor.azure.com)."
+            },
+            "visible": "[and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false)))]"
+          },
+          {
+            "name": "sentinelDcrImmutableId",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Sentinel Data Collection Rule immutable ID",
+            "placeholder": "dcr-0123456789abcdef0123456789abcdef",
+            "toolTip": "Immutable ID of the Data Collection Rule receiving Quovy audit events (dcr-<32 lowercase hex characters>).",
+            "constraints": {
+              "required": true,
+              "regex": "^dcr-[0-9a-f]{32}$",
+              "validationMessage": "Enter a DCR immutable ID starting with dcr- followed by 32 lowercase hexadecimal characters."
+            },
+            "visible": "[and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false)))]"
+          },
+          {
+            "name": "sentinelStreamName",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Sentinel stream name",
+            "defaultValue": "Custom-QuovyBridgeAudit_CL",
+            "toolTip": "Custom Logs Ingestion API stream name declared in the Data Collection Rule (default Custom-QuovyBridgeAudit_CL).",
+            "constraints": {
+              "required": true,
+              "regex": "^Custom-[A-Za-z0-9_]+_CL$",
+              "validationMessage": "Enter a custom stream name matching Custom-<name>_CL (for example Custom-QuovyBridgeAudit_CL)."
+            },
+            "visible": "[and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false)))]"
+          },
+          {
+            "name": "sentinelDcrResourceId",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Sentinel Data Collection Rule resource ID (optional)",
+            "defaultValue": "",
+            "toolTip": "Optional resource ID of the Data Collection Rule (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Insights/dataCollectionRules/<name>) so the template grants the bridge identity Monitoring Metrics Publisher on it. Leave empty if a SOC admin grants the role separately.",
+            "constraints": {
+              "required": false,
+              "regex": "^$|^/[Ss][Uu][Bb][Ss][Cc][Rr][Ii][Pp][Tt][Ii][Oo][Nn][Ss]/[^/]+/[Rr][Ee][Ss][Oo][Uu][Rr][Cc][Ee][Gg][Rr][Oo][Uu][Pp][Ss]/[^/]+/[Pp][Rr][Oo][Vv][Ii][Dd][Ee][Rr][Ss]/[Mm][Ii][Cc][Rr][Oo][Ss][Oo][Ff][Tt]\\.[Ii][Nn][Ss][Ii][Gg][Hh][Tt][Ss]/[Dd][Aa][Tt][Aa][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn][Rr][Uu][Ll][Ee][Ss]/[^/]+$",
+              "validationMessage": "Leave empty, or enter a Data Collection Rule resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Insights/dataCollectionRules/<name>)."
+            },
+            "visible": "[and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false)))]"
           }
         ]
       }
@@ -683,6 +745,10 @@
       "natGatewayId": "[if(and(bool(coalesce(basics('showAdvanced'), false)), not(bool(coalesce(steps('advanced').staticEgressIp, false)))), coalesce(steps('advanced').natGateway.id, ''), '')]",
       "logAnalyticsWorkspaceResourceId": "[if(bool(coalesce(basics('showAdvanced'), false)), coalesce(steps('advanced').logAnalyticsWorkspaceResourceId, ''), '')]",
       "logRetentionDays": "[int(if(bool(coalesce(basics('showAdvanced'), false)), if(empty(steps('advanced').logAnalyticsWorkspaceResourceId), steps('advanced').logRetentionDays, 90), 90))]",
+      "sentinelLogsEndpoint": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false))), steps('advanced').sentinelLogsEndpoint, '')]",
+      "sentinelDcrImmutableId": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false))), steps('advanced').sentinelDcrImmutableId, '')]",
+      "sentinelStreamName": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false))), steps('advanced').sentinelStreamName, 'Custom-QuovyBridgeAudit_CL')]",
+      "sentinelDcrResourceId": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').enableSentinelAudit, false))), coalesce(steps('advanced').sentinelDcrResourceId, ''), '')]",
       "keyVaultPrivateEndpoint": "[bool(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').keyVaultPrivateEndpoint, false))))]",
       "keyVaultSubnetPrefix": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').keyVaultPrivateEndpoint, false))), steps('advanced').keyVaultSubnetPrefix, '10.0.250.32/28')]",
       "keyVaultSubnetNetworkSecurityGroupId": "[if(and(bool(coalesce(basics('showAdvanced'), false)), bool(coalesce(steps('advanced').keyVaultPrivateEndpoint, false))), coalesce(steps('advanced').keyVaultSubnetNetworkSecurityGroup.id, ''), '')]",

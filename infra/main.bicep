@@ -87,6 +87,18 @@ param logAnalyticsWorkspaceResourceId string = ''
 @description('How long Log Analytics keeps the bridge logs. Used only when creating a new workspace (logAnalyticsWorkspaceResourceId is empty).')
 param logRetentionDays int = 90
 
+@description('Optional. Data Collection Endpoint (DCE) or DCR Logs Ingestion URI for Microsoft Sentinel audit export (https://<host>.monitor.azure.com). Set together with sentinelDcrImmutableId.')
+param sentinelLogsEndpoint string = ''
+
+@description('Optional. Immutable ID of the Microsoft Sentinel Data Collection Rule (dcr-<32 lowercase hex characters>). Set together with sentinelLogsEndpoint.')
+param sentinelDcrImmutableId string = ''
+
+@description('Optional. Custom Logs Ingestion API stream name for Microsoft Sentinel audit export (Custom-<name>_CL). Used only when sentinelLogsEndpoint and sentinelDcrImmutableId are set.')
+param sentinelStreamName string = 'Custom-QuovyBridgeAudit_CL'
+
+@description('Optional. Resource ID of the Microsoft Sentinel Data Collection Rule (/subscriptions/.../resourceGroups/.../providers/Microsoft.Insights/dataCollectionRules/<name>) so the template grants the bridge identity Monitoring Metrics Publisher on it. Leave empty if a SOC admin grants the role separately.')
+param sentinelDcrResourceId string = ''
+
 @description('Reach the Key Vault only through a private endpoint: closes its public endpoint, adds a vault subnet, a private endpoint and a privatelink.vaultcore.azure.net zone linked to the network.')
 param keyVaultPrivateEndpoint bool = false
 
@@ -275,6 +287,44 @@ var validLogAnalyticsWorkspaceResourceId = logWorkspaceIdIsValid
   : fail('logAnalyticsWorkspaceResourceId must be a Log Analytics workspace resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.OperationalInsights/workspaces/<name>), or empty')
 var createLogWorkspace = empty(validLogAnalyticsWorkspaceResourceId)
 
+var sentinelEndpointTrimmed = endsWith(sentinelLogsEndpoint, '/')
+  ? take(sentinelLogsEndpoint, max(length(sentinelLogsEndpoint) - 1, 0))
+  : sentinelLogsEndpoint
+var sentinelEndpointHost = startsWith(sentinelEndpointTrimmed, 'https://')
+  ? substring(sentinelEndpointTrimmed, 8)
+  : ''
+var sentinelEndpointIsValid = empty(sentinelLogsEndpoint) || (startsWith(sentinelEndpointTrimmed, 'https://') && endsWith(sentinelEndpointTrimmed, '.monitor.azure.com') && length(sentinelEndpointHost) > length('.monitor.azure.com') && toLower(sentinelEndpointHost) == sentinelEndpointHost && !contains(sentinelEndpointHost, '/') && !contains(sentinelEndpointHost, '?') && !contains(sentinelEndpointHost, '#') && !contains(sentinelEndpointHost, ':') && !contains(sentinelEndpointHost, ' ') && !contains(sentinelEndpointHost, '..') && !startsWith(sentinelEndpointHost, '.') && !startsWith(sentinelEndpointHost, '-'))
+var sentinelDcrImmutableIdIsValid = empty(sentinelDcrImmutableId) || (length(sentinelDcrImmutableId) == 36 && startsWith(sentinelDcrImmutableId, 'dcr-') && toLower(sentinelDcrImmutableId) == sentinelDcrImmutableId)
+var validSentinelLogsEndpoint = empty(sentinelLogsEndpoint) != empty(sentinelDcrImmutableId)
+  ? fail('Set both sentinelLogsEndpoint and sentinelDcrImmutableId, or leave both empty')
+  : sentinelEndpointIsValid
+      ? sentinelEndpointTrimmed
+      : fail('sentinelLogsEndpoint must be an Azure Monitor Logs Ingestion URI (https://<host>.monitor.azure.com), or empty')
+var validSentinelDcrImmutableId = sentinelDcrImmutableIdIsValid
+  ? sentinelDcrImmutableId
+  : fail('sentinelDcrImmutableId must be a Data Collection Rule immutable ID (dcr-<32 lowercase hex characters>), or empty')
+var sentinelConfigured = !empty(validSentinelLogsEndpoint) && !empty(validSentinelDcrImmutableId)
+var sentinelStreamNameIsValid = startsWith(sentinelStreamName, 'Custom-') && endsWith(sentinelStreamName, '_CL') && length(sentinelStreamName) > 10 && !contains(sentinelStreamName, ' ') && !contains(sentinelStreamName, '/')
+var validSentinelStreamName = !sentinelConfigured
+  ? sentinelStreamName
+  : sentinelStreamNameIsValid
+      ? sentinelStreamName
+      : fail('sentinelStreamName must match Custom-<name>_CL (for example Custom-QuovyBridgeAudit_CL)')
+var sentinelDcrIdSegments = split(toLower(sentinelDcrResourceId), '/')
+var sentinelDcrIdIsValid = empty(sentinelDcrResourceId) || (length(sentinelDcrIdSegments) != 9
+  ? false
+  : empty(sentinelDcrIdSegments[0]) && sentinelDcrIdSegments[1] == 'subscriptions' && !empty(sentinelDcrIdSegments[2]) && sentinelDcrIdSegments[3] == 'resourcegroups' && !empty(sentinelDcrIdSegments[4]) && sentinelDcrIdSegments[5] == 'providers' && sentinelDcrIdSegments[6] == 'microsoft.insights' && sentinelDcrIdSegments[7] == 'datacollectionrules' && !empty(sentinelDcrIdSegments[8]))
+var validSentinelDcrResourceId = !empty(sentinelDcrResourceId) && !sentinelConfigured
+  ? fail('sentinelDcrResourceId requires both sentinelLogsEndpoint and sentinelDcrImmutableId')
+  : sentinelDcrIdIsValid
+      ? sentinelDcrResourceId
+      : fail('sentinelDcrResourceId must be a Data Collection Rule resource ID (/subscriptions/<id>/resourceGroups/<group>/providers/Microsoft.Insights/dataCollectionRules/<name>), or empty')
+var grantSentinelDcrAccess = !empty(validSentinelDcrResourceId)
+var sentinelDcrParts = split(validSentinelDcrResourceId, '/')
+var sentinelDcrSubscriptionId = grantSentinelDcrAccess ? sentinelDcrParts[2] : subscription().subscriptionId
+var sentinelDcrResourceGroup = grantSentinelDcrAccess ? sentinelDcrParts[4] : resourceGroup().name
+var sentinelDcrName = grantSentinelDcrAccess ? sentinelDcrParts[8] : ''
+
 var suffix = uniqueString(subscription().subscriptionId, resourceGroup().id, baseName)
 var keyVaultName = take('${validBaseName}-${suffix}', 24)
 var logWorkspaceName = '${baseName}-logs'
@@ -335,6 +385,7 @@ var importLines = !importJobEnabled ? [] : !importChecked ? [] : concat([
 // Microsoft-defined, tenant-independent built-in role IDs.
 var keyVaultSecretsUserRoleDefinitionId = '4633458b-17de-408a-b874-0445c86b69e6'
 var acrPullRoleDefinitionId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+var monitoringMetricsPublisherRoleDefinitionId = '3913510d-42f4-4e42-8a64-420c390055eb'
 
 resource logWorkspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = if (createLogWorkspace) {
   name: logWorkspaceName
@@ -543,6 +594,18 @@ module registryAccess 'modules/registry-access.bicep' = if (usePrivateRegistry) 
   }
 }
 
+// Optional cross-subscription/resource-group role assignment on the customer's
+// Sentinel Data Collection Rule so the bridge can upload audit batches at startup.
+module sentinelAccess 'modules/sentinel-access.bicep' = if (grantSentinelDcrAccess) {
+  name: 'sentinel-access-${uniqueString(validSentinelDcrResourceId)}'
+  scope: resourceGroup(sentinelDcrSubscriptionId, sentinelDcrResourceGroup)
+  params: {
+    dcrName: sentinelDcrName
+    principalId: bridgeIdentity.properties.principalId
+    roleDefinitionId: monitoringMetricsPublisherRoleDefinitionId
+  }
+}
+
 // The import identity, the token and state secrets with their grants, and the deployment
 // script that imports the release before the app below is created from the customer's registry.
 module releaseImport 'modules/release-import.bicep' = if (importJobEnabled) {
@@ -669,6 +732,21 @@ var healthEnv = healthPort == 0 ? [] : [
     value: string(healthPort)
   }
 ]
+// Higher-level Quovy audit log export to Microsoft Sentinel via Azure Monitor Logs Ingestion API.
+var sentinelEnv = sentinelConfigured ? [
+  {
+    name: 'BRIDGE_SENTINEL_ENDPOINT'
+    value: validSentinelLogsEndpoint
+  }
+  {
+    name: 'BRIDGE_SENTINEL_DCR_ID'
+    value: validSentinelDcrImmutableId
+  }
+  {
+    name: 'BRIDGE_SENTINEL_STREAM'
+    value: validSentinelStreamName
+  }
+] : []
 var bridgeKeySecrets = keyAvailable ? [
   {
     name: 'bridge-key'
@@ -1032,7 +1110,7 @@ resource bridgeApp 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'quovy-bridge'
           image: pinnedImage
           command: keyAvailable ? null : parkedCommand
-          env: concat(baseEnv, keyEnv, scopesEnv, proxyEnv, noProxyEnv, customCaEnv, healthEnv, databaseCredentialsEnv, smbCredentialsEnv, datadogKeysEnv)
+          env: concat(baseEnv, keyEnv, scopesEnv, proxyEnv, noProxyEnv, customCaEnv, healthEnv, databaseCredentialsEnv, smbCredentialsEnv, datadogKeysEnv, sentinelEnv)
           probes: livenessProbes
           resources: {
             cpu: json('0.25')
@@ -1058,6 +1136,7 @@ resource bridgeApp 'Microsoft.App/containerApps@2024-03-01' = {
   dependsOn: [
     secretReadAssignment
     registryAccess
+    sentinelAccess
     vaultEndpoint
     releaseImport
   ]

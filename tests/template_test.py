@@ -48,6 +48,10 @@ CONTRACT_PARAMETERS = {
     "natGatewayId": "string",
     "logAnalyticsWorkspaceResourceId": "string",
     "logRetentionDays": "int",
+    "sentinelLogsEndpoint": "string",
+    "sentinelDcrImmutableId": "string",
+    "sentinelStreamName": "string",
+    "sentinelDcrResourceId": "string",
     "keyVaultPrivateEndpoint": "bool",
     "keyVaultSubnetPrefix": "string",
     "keyVaultSubnetNetworkSecurityGroupId": "string",
@@ -96,6 +100,7 @@ CONTRACT_OUTPUTS = {
 KEY_VAULT_SECRETS_USER = "4633458b-17de-408a-b874-0445c86b69e6"
 ACR_PULL = "7f951dda-4ed3-4680-a7ca-43fe172d538d"
 CONTAINER_REGISTRY_DATA_IMPORTER = "577a9874-89fd-4f24-9dbd-b5034d0ad23a"
+MONITORING_METRICS_PUBLISHER = "3913510d-42f4-4e42-8a64-420c390055eb"
 WORKLOAD_TAG = "quovy-private-bridge"
 
 
@@ -1278,6 +1283,52 @@ class Logs(unittest.TestCase):
         )
         workspace = single("Microsoft.OperationalInsights/workspaces")
         self.assertEqual(workspace["condition"], "[variables('createLogWorkspace')]")
+
+    def test_sentinel_env_vars_and_validations(self):
+        params = TEMPLATE["parameters"]
+        self.assertEqual(params["sentinelLogsEndpoint"]["defaultValue"], "")
+        self.assertEqual(params["sentinelDcrImmutableId"]["defaultValue"], "")
+        self.assertEqual(params["sentinelStreamName"]["defaultValue"], "Custom-QuovyBridgeAudit_CL")
+        self.assertEqual(params["sentinelDcrResourceId"]["defaultValue"], "")
+        variables = TEMPLATE["variables"]
+        self.assertIn("fail('Set both sentinelLogsEndpoint and sentinelDcrImmutableId, or leave both empty')", variables["validSentinelLogsEndpoint"])
+        self.assertIn("fail('sentinelLogsEndpoint must be an Azure Monitor Logs Ingestion URI", variables["validSentinelLogsEndpoint"])
+        self.assertIn("fail('sentinelDcrImmutableId must be a Data Collection Rule immutable ID", variables["validSentinelDcrImmutableId"])
+        self.assertIn("fail('sentinelStreamName must match Custom-<name>_CL", variables["validSentinelStreamName"])
+        self.assertIn("fail('sentinelDcrResourceId requires both sentinelLogsEndpoint and sentinelDcrImmutableId')", variables["validSentinelDcrResourceId"])
+        self.assertIn("fail('sentinelDcrResourceId must be a Data Collection Rule resource ID", variables["validSentinelDcrResourceId"])
+        for index, segment in ((1, "subscriptions"), (3, "resourcegroups"), (5, "providers"), (6, "microsoft.insights"), (7, "datacollectionrules")):
+            with self.subTest(segment=segment):
+                self.assertIn(f"equals(variables('sentinelDcrIdSegments')[{index}], '{segment}')", variables["sentinelDcrIdIsValid"])
+        self.assertEqual(
+            variables["sentinelConfigured"],
+            "[and(not(empty(variables('validSentinelLogsEndpoint'))), not(empty(variables('validSentinelDcrImmutableId'))))]",
+        )
+        sentinel_env = variables["sentinelEnv"]
+        self.assertTrue(sentinel_env.startswith("[if(variables('sentinelConfigured'), createArray("))
+        for env_name in ("BRIDGE_SENTINEL_ENDPOINT", "BRIDGE_SENTINEL_DCR_ID", "BRIDGE_SENTINEL_STREAM"):
+            self.assertIn(env_name, sentinel_env)
+        bridge, _ = app_containers(single("Microsoft.App/containerApps"))
+        self.assertIn("variables('sentinelEnv')", bridge["env"])
+
+    def test_sentinel_dcr_role_assignment_module(self):
+        sentinel_mod = module("sentinel-access-")
+        self.assertEqual(sentinel_mod["condition"], "[variables('grantSentinelDcrAccess')]")
+        self.assertEqual(sentinel_mod["subscriptionId"], "[variables('sentinelDcrSubscriptionId')]")
+        self.assertEqual(sentinel_mod["resourceGroup"], "[variables('sentinelDcrResourceGroup')]")
+        self.assertEqual(
+            sentinel_mod["properties"]["parameters"]["roleDefinitionId"],
+            {"value": "[variables('monitoringMetricsPublisherRoleDefinitionId')]"},
+        )
+        self.assertEqual(TEMPLATE["variables"]["monitoringMetricsPublisherRoleDefinitionId"], MONITORING_METRICS_PUBLISHER)
+        nested = sentinel_mod["properties"]["template"]
+        self.assertEqual(len(nested["resources"]), 1)
+        role = nested["resources"][0]
+        self.assertEqual(role["type"], "Microsoft.Authorization/roleAssignments")
+        self.assertEqual(role["properties"]["principalType"], "ServicePrincipal")
+        self.assertIn("Microsoft.Insights/dataCollectionRules", role["scope"])
+        app = single("Microsoft.App/containerApps")
+        self.assertTrue(any("sentinel-access-" in dep for dep in app["dependsOn"]))
 
 
 # Diagnostic settings, role assignments and DNS zone groups do not accept tags;
