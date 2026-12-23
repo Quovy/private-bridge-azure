@@ -3,6 +3,30 @@
 Installer releases, newest first. Each release pins one bridge image digest; the
 release notes on GitHub carry the digest, signing identity and `cosign verify` command.
 
+## v0.9.0
+
+Bridge 0.11.7 (`quovybridge.azurecr.io/quovy-bridge@sha256:b38dd4e5…`). Same Datadog agent 7.84.6
+and release import job 0.1.4 digests as v0.8.2.
+
+- Optional `logAnalyticsWorkspaceResourceId` routes Container Apps diagnostics
+  (`ContainerAppConsoleLogs`, `ContainerAppSystemLogs`) and Key Vault `AuditEvent` logs
+  (`quovy-bridge-vault-logs`) into an existing Log Analytics or Microsoft Sentinel workspace
+  without creating `<baseName>-logs`, calling `listKeys()`, or deleting the external workspace on
+  `uninstall`. `bridgectl.py logs` now resolves workspaces by full resource ID (`--ids`), fixing
+  cross-subscription workspace lookups.
+- Standalone `infra/sentinel/sentinel-dcr.bicep` (with `infra/sentinel/README.md` and KQL hunting
+  pack) deploys the `QuovyBridgeAudit_CL` Analytics table, a Direct Data Collection Rule (or an
+  optional AMPLS Data Collection Endpoint for Private Link ingestion), and optional
+  `Monitoring Metrics Publisher` role assignment for the bridge's managed identity.
+- Optional wizard and template parameters (`sentinelLogsEndpoint`, `sentinelDcrImmutableId`,
+  `sentinelStreamName`, `sentinelDcrResourceId`) configure structured Quovy audit batch upload at
+  install; `bridgectl.py sentinel set|status|clear` manages the same settings and DCR role
+  assignment after install, and `redeploy` preserves them.
+
+Upgrade: `bridgectl.py upgrade` moves a running bridge to bridge 0.11.7. Download the zip from
+`https://github.com/Quovy/private-bridge-azure/releases/latest` and check its hash to use the
+updated commands.
+
 ## v0.8.2
 
 Bridge 0.11.6 (`quovybridge.azurecr.io/quovy-bridge@sha256:2feb72f6…`). Same Datadog agent 7.84.6

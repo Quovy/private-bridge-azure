@@ -55,7 +55,7 @@ built from the tagged commit, so the clone holds the same `bridgectl.py`, `infra
 `main`:
 
 ```bash
-git clone --branch v0.8.2 --depth 1 https://github.com/Quovy/private-bridge-azure.git
+git clone --branch v0.9.0 --depth 1 https://github.com/Quovy/private-bridge-azure.git
 cd private-bridge-azure
 ```
 
@@ -203,9 +203,9 @@ one, nothing below exists and you import each release by hand (`import-image`, t
 
 ## Deploy to Azure
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.8.2%2Finfra%2Fmain.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.8.2%2Finfra%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.9.0%2Finfra%2Fmain.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FQuovy%2Fprivate-bridge-azure%2Fv0.9.0%2Finfra%2FcreateUiDefinition.json)
 
-It is pinned to release `v0.8.2`, never
+It is pinned to release `v0.9.0`, never
 to `main`: the Azure portal downloads `infra/main.json` and `infra/createUiDefinition.json` from
 this repository at that tag.
 It skips `install`, so check the signature yourself first ([SECURITY.md](SECURITY.md#supply-chain)),
@@ -710,11 +710,11 @@ The installer supports two optional feeds into Microsoft Sentinel:
    `quovy-bridge-vault-logs`) directly into it. The template skips creating `<baseName>-logs`,
    binds by resource ID only (never calling `listKeys()`), and `uninstall` never deletes an
    external workspace.
-2. **Structured Quovy audit batches (`QuovyBridgeAudit_CL`).** On bridge `0.11.7` or later
-   (shipping in installer `v0.9.0`), the bridge can upload structured Quovy audit events
-   (actor email, `OnBehalfOfEmail`, `ClientIp`, `AgentRunId`, share/path/operation/status
-   including policy-denied calls) to a custom Analytics table through the Azure Monitor Logs
-   Ingestion API. Your SOC team deploys the standalone template
+2. **Structured Quovy audit batches (`QuovyBridgeAudit_CL`).** The bridge can upload structured
+   Quovy audit events (bridge `0.11.7+`, installer `v0.9.0+`) — actor email, `OnBehalfOfEmail`,
+   `ClientIp`, `AgentRunId`, share/path/operation/status (including policy-denied calls) — to a
+   custom Analytics table through the Azure Monitor Logs Ingestion API. Your SOC team deploys the
+   standalone template
    [`infra/sentinel/sentinel-dcr.bicep`](infra/sentinel/sentinel-dcr.bicep) — see
    [infra/sentinel/README.md](infra/sentinel/README.md) for deployment steps, AMPLS Private
    Link setup and KQL hunting queries — then passes its outputs at install

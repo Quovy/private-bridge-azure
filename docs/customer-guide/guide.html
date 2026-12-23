@@ -1088,7 +1088,7 @@ GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
     <thead><tr><th style="width:28%">Feed</th><th style="width:28%">Tables</th><th>What it gives your SOC</th></tr></thead>
     <tbody>
       <tr><td>Azure Monitor diagnostic settings</td><td><code>ContainerAppConsoleLogs</code>, <code>ContainerAppSystemLogs</code>, Key Vault <code>AuditEvent</code></td><td>Pass an existing Log Analytics or Microsoft Sentinel workspace resource ID as <code>logAnalyticsWorkspaceResourceId</code> at install. The template skips creating <code>&lt;baseName&gt;-logs</code>, binds both <code>quovy-bridge-logs</code> and <code>quovy-bridge-vault-logs</code> by resource ID (never calling <code>listKeys()</code>), and <code>uninstall</code> never deletes an external workspace.</td></tr>
-      <tr><td>Quovy audit batches (DCR)</td><td><code>QuovyBridgeAudit_CL</code></td><td>Requires bridge 0.11.7+ (shipping in installer v0.9.0). Structured audit events carrying user email, <code>OnBehalfOfEmail</code>, <code>ClientIp</code>, <code>AgentRunId</code>, and Azure Files share, path, operation and status (including policy-denied calls); full schema in <code>infra/sentinel/README.md</code>.</td></tr>
+      <tr><td>Quovy audit batches (DCR)</td><td><code>QuovyBridgeAudit_CL</code></td><td>Structured audit events (bridge 0.11.7+, installer v0.9.0+) carrying user email, <code>OnBehalfOfEmail</code>, <code>ClientIp</code>, <code>AgentRunId</code>, and Azure Files share, path, operation and status (including policy-denied calls); full schema in <code>infra/sentinel/README.md</code>.</td></tr>
     </tbody>
   </table>
   <div class="two">
