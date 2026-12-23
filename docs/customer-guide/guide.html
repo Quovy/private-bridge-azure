@@ -256,8 +256,9 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <li><span class="n">15</span><a href="#day2">Day-to-day commands</a></li>
       <li><span class="n">16</span><a href="#shares">File shares and their limits</a></li>
       <li><span class="n">17</span><a href="#datadog">Datadog health metrics</a></li>
-      <li><span class="n">18</span><a href="#trouble">Troubleshooting</a></li>
-      <li><span class="n">19</span><a href="#remove">Removing the bridge</a></li>
+      <li><span class="n">18</span><a href="#sentinel">Microsoft Sentinel and audit logging</a></li>
+      <li><span class="n">19</span><a href="#trouble">Troubleshooting</a></li>
+      <li><span class="n">20</span><a href="#remove">Removing the bridge</a></li>
     </ol>
   </nav>
 </section>
@@ -701,7 +702,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <tr><td>Updates are yours</td><td>A new release changes nothing until you run <code>bridgectl.py upgrade</code>: a signature check, then one image change in your Activity Log. Automatic upgrades are off by default. Quovy cannot change the image. See <a href="#day2">Upgrades</a>.</td></tr>
       <tr><td>File share Permission policy</td><td>Per-path access on each file-share integration, from No access to List, read and write, enforced by Quovy's tools; a path no row covers is refused. Azure Files policies can be tested and exported as JSON. See <a href="#shares">File shares</a>.</td></tr>
       <tr><td>Health metrics only</td><td>The Datadog agent sends health metrics, not logs, traces or traffic, and only once a key arrives. You can turn it off.</td></tr>
-      <tr><td>Audit</td><td>Bridge log lines in your Log Analytics (SQL text, file paths, HTTP origin and status, remote desktop sessions, connections). Every change is an Azure Resource Manager operation in your Activity Log. Quovy audits remote desktop sessions and key rotations.</td></tr>
+      <tr><td>Audit</td><td>Bridge log lines (<code>ContainerAppConsoleLogs</code>, <code>ContainerAppSystemLogs</code>) and Key Vault <code>AuditEvent</code> logs in your Log Analytics or existing Microsoft Sentinel workspace (<code>logAnalyticsWorkspaceResourceId</code>, no shared keys). Optional structured Quovy audit batches into <code>QuovyBridgeAudit_CL</code> via a Data Collection Rule with managed identity (see <a href="#sentinel">section 18</a>). Every change is an Azure Resource Manager operation in your Activity Log. Quovy audits remote desktop sessions and key rotations.</td></tr>
       <tr><td>Clean removal</td><td><code>bridgectl.py uninstall</code> deletes the role assignments first, then every tagged resource, then purges the vault.</td></tr>
     </tbody>
   </table>
@@ -752,7 +753,7 @@ svg .labp { paint-order: stroke; stroke: var(--muted); stroke-width: 4px; stroke
       <tr><td>Your registry's login server and data endpoints</td><td>Your copy of the images</td><td>With your own registry</td></tr>
       <tr><td><code>login.microsoftonline.com</code></td><td>Managed identity tokens</td><td>Always</td></tr>
       <tr><td><code>&lt;vault&gt;.vault.azure.net</code></td><td>The bridge key and other secrets</td><td>Always (private endpoint if you choose it)</td></tr>
-      <tr><td>Azure Monitor</td><td>Logs to your workspace</td><td>Always</td></tr>
+      <tr><td>Azure Monitor</td><td>Logs to your workspace, and optional Microsoft Sentinel DCR ingestion (<code>AzureMonitor</code> service tag or AMPLS Private Link; zero extra public IPs)</td><td>Always</td></tr>
       <tr><td><code>mcr.microsoft.com</code>, <code>*.data.mcr.microsoft.com</code></td><td>Container Apps system containers</td><td>Always</td></tr>
       <tr><td>Datadog intake for the site (<code>*.datadoghq.com</code>)</td><td>Health metrics</td><td>When the agent is on</td></tr>
       <tr><td><code>tuf-repo-cdn.sigstore.dev</code></td><td>Signature check trust root</td><td>With a pull token (release import job). Also needed where you run <code>bridgectl.py</code></td></tr>
@@ -908,6 +909,7 @@ python3 bridgectl.py install</code></pre>
     <tbody>
       <tr><td>Key Vault Secrets User</td><td>The bridge's Key Vault</td><td>Bridge identity</td></tr>
       <tr><td>AcrPull</td><td>Your whole registry</td><td>Bridge identity, only with your own registry</td></tr>
+      <tr><td>Monitoring Metrics Publisher</td><td>Your Data Collection Rule only</td><td>Bridge identity, only with Sentinel DCR ingestion</td></tr>
       <tr><td>Key Vault Secrets User, Secrets Officer</td><td>The pull-token secret; the import-state secret</td><td>Import identity, only with a pull token</td></tr>
       <tr><td>Container Registry Data Importer and Data Reader</td><td>Your registry</td><td>Import identity, only with a pull token</td></tr>
       <tr><td>Container Apps Contributor</td><td>The bridge app only</td><td>Import identity, only with automatic upgrades on</td></tr>
@@ -951,6 +953,7 @@ python3 bridgectl.py install</code></pre>
       <tr><td><code>set-pull-token</code></td><td>Store a new pull token from Quovy for the release import job. <code>status</code> warns 7 days before expiry.</td></tr>
       <tr><td><code>import-image</code></td><td>Your own registry only: copy a release's image into it, with its signature.</td></tr>
       <tr><td><code>set-datadog-key</code></td><td>Use your own Datadog API key instead of Quovy's (<code>--site</code>, <code>--remove</code>).</td></tr>
+      <tr><td><code>sentinel status</code> / <code>set</code> / <code>clear</code></td><td>Show, configure or clear Microsoft Sentinel DCR audit export (<code>--endpoint</code>, <code>--dcr-id</code>, <code>--stream</code>, <code>--dcr-resource-id</code>; see <a href="#sentinel">section 18</a>).</td></tr>
       <tr><td><code>preflight</code></td><td>The install pre-flight on its own.</td></tr>
       <tr><td><code>uninstall</code></td><td>Delete everything the template created, after you type the resource group name.</td></tr>
     </tbody>
@@ -1075,6 +1078,46 @@ GRANT SELECT ON claims.* TO 'quovy_bridge'@'%';</code></pre>
   </div>
 <pre><code>./bridgectl.py redeploy --datadog-agent off    # remove the agent
 ./bridgectl.py set-datadog-key                 # send to your own Datadog organisation instead</code></pre>
+</section>
+
+<section class="s" id="sentinel">
+  <h2>Microsoft Sentinel and audit logging</h2>
+  <p class="lede">Send bridge diagnostics and structured Quovy audit events into your existing Microsoft Sentinel workspace with zero shared keys, zero Entra client secrets and zero extra public IPs.</p>
+  <h3>Two complementary feeds</h3>
+  <table>
+    <thead><tr><th style="width:28%">Feed</th><th style="width:28%">Tables</th><th>What it gives your SOC</th></tr></thead>
+    <tbody>
+      <tr><td>Azure Monitor diagnostic settings</td><td><code>ContainerAppConsoleLogs</code>, <code>ContainerAppSystemLogs</code>, Key Vault <code>AuditEvent</code></td><td>Pass an existing Log Analytics or Microsoft Sentinel workspace resource ID as <code>logAnalyticsWorkspaceResourceId</code> at install. The template skips creating <code>&lt;baseName&gt;-logs</code>, binds both <code>quovy-bridge-logs</code> and <code>quovy-bridge-vault-logs</code> by resource ID (never calling <code>listKeys()</code>), and <code>uninstall</code> never deletes an external workspace.</td></tr>
+      <tr><td>Quovy audit batches (DCR)</td><td><code>QuovyBridgeAudit_CL</code></td><td>Requires bridge 0.11.7+ (shipping in installer v0.9.0). Structured audit events carrying user email, <code>OnBehalfOfEmail</code>, <code>ClientIp</code>, <code>AgentRunId</code>, and Azure Files share, path, operation and status (including policy-denied calls); full schema in <code>infra/sentinel/README.md</code>.</td></tr>
+    </tbody>
+  </table>
+  <div class="two">
+    <div>
+      <h4>How the SOC sets up the DCR</h4>
+      <ul>
+        <li>Deploy the standalone Bicep template <code>infra/sentinel/sentinel-dcr.bicep</code> into your Sentinel workspace's resource group (documented in <code>infra/sentinel/README.md</code>, alongside KQL hunting queries correlating <code>QuovyBridgeAudit_CL</code> with <code>ContainerAppConsoleLogs</code>, Key Vault <code>AuditEvent</code>, <code>StorageFileLogs</code> and VNet Flow Logs).</li>
+        <li>It creates the <code>QuovyBridgeAudit_CL</code> Analytics table, a Direct Data Collection Rule (or links an existing AMPLS Data Collection Endpoint for Private Link ingestion), and optionally assigns <strong>Monitoring Metrics Publisher</strong> to the bridge's managed identity.</li>
+        <li>Hand its <code>sentinelLogsEndpoint</code>, <code>sentinelDcrImmutableId</code> and (if the bridge admin will assign the role) <code>sentinelDcrResourceId</code> outputs to the bridge installer or run <code>bridgectl.py sentinel set</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Security properties</h4>
+      <ul>
+        <li><strong>Managed identity only.</strong> The bridge mints short-lived Entra tokens for <code>https://monitor.azure.com/.default</code> using <code>&lt;baseName&gt;-identity</code>. No workspace shared key or Entra client secret is created or stored.</li>
+        <li><strong>Single-DCR scope.</strong> <strong>Monitoring Metrics Publisher</strong> is scoped strictly to the one Data Collection Rule; the bridge identity cannot read or modify workspace data.</li>
+        <li><strong>Existing egress path.</strong> Ingestion uses the <code>AzureMonitor</code> service tag on TCP 443, or stays on your private network over an Azure Monitor Private Link Scope (AMPLS) Data Collection Endpoint.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Configuring DCR ingestion with bridgectl</h3>
+  <p>Either pass <code>sentinelLogsEndpoint</code>, <code>sentinelDcrImmutableId</code> (and optionally <code>sentinelStreamName</code> and <code>sentinelDcrResourceId</code>) in the wizard's Advanced step, or configure it on an existing bridge:</p>
+<pre><code>./bridgectl.py sentinel set \
+  --endpoint https://&lt;dcr-host&gt;.monitor.azure.com \
+  --dcr-id dcr-&lt;32-hex-chars&gt; \
+  --dcr-resource-id &lt;dcr resource id&gt;
+./bridgectl.py sentinel status --dcr-resource-id &lt;dcr resource id&gt;
+./bridgectl.py sentinel clear --dcr-resource-id &lt;dcr resource id&gt;</code></pre>
+  <p>Omit <code>--dcr-resource-id</code> if your SOC team manages the <strong>Monitoring Metrics Publisher</strong> assignment in <code>sentinel-dcr.bicep</code>; include it to let <code>bridgectl.py</code> grant, verify or remove that role assignment on the DCR.</p>
 </section>
 
 <section class="s" id="trouble">

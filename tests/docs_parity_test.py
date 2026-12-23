@@ -41,10 +41,6 @@ CONTRACT = (ROOT / "docs" / "design" / "contract.md").read_text()
 
 # Every created type is documented; nothing is excluded.
 NOT_DOCUMENTED = set()
-# Sentinel README/SECURITY documentation ships in the release PR; keep contract parity strict meanwhile.
-DEFERRED_SECURITY_ROLES = {"3913510d-42f4-4e42-8a64-420c390055eb"}
-DEFERRED_README_COMMANDS = {"sentinel"}
-DEFERRED_README_ENV_VARS = {"BRIDGE_SENTINEL_ENDPOINT", "BRIDGE_SENTINEL_DCR_ID", "BRIDGE_SENTINEL_STREAM"}
 
 # How the Operation or Target cell of an ARM-template row in SECURITY.md's writes table names each type.
 SECURITY_PHRASES = {
@@ -209,7 +205,7 @@ class RolesAndSecretsTest(unittest.TestCase):
     def test_every_template_role_is_named_in_security(self):
         template_ids = set(re.findall(ROLE_ID, TEMPLATE_TEXT))
         self.assertTrue(template_ids)
-        self.assertEqual(template_ids - DEFERRED_SECURITY_ROLES, {role_id for _, role_id in SECURITY_ROLE_PAIRS})
+        self.assertEqual(template_ids, {role_id for _, role_id in SECURITY_ROLE_PAIRS})
 
     def test_security_roles_are_the_readme_role_table(self):
         readme_roles = {row[0] for row in table(WHAT_GETS_CREATED, "Role")}
@@ -396,7 +392,7 @@ class CustomerDocsTest(unittest.TestCase):
                         self.assertIn(action, SUBCOMMAND_ACTIONS[command], f"{name}: bridgectl.py {command} takes no {action}")
 
     def test_readme_names_every_command_bridgectl_defines(self):
-        self.assertEqual(SUBCOMMANDS.keys() - {command for command, _ in named_commands(README)} - DEFERRED_README_COMMANDS, set())
+        self.assertEqual(SUBCOMMANDS.keys() - {command for command, _ in named_commands(README)}, set())
 
     def test_every_contract_command_entry_is_a_bridgectl_command(self):
         heads = re.findall(r"^- \*\*`([a-z][\w-]*)", section(CONTRACT, "### Commands"), re.MULTILINE)
@@ -407,7 +403,7 @@ class CustomerDocsTest(unittest.TestCase):
         bridge, _ = app_containers(single("Microsoft.App/containerApps"))
         names = template_env_names(bridge["env"])
         self.assertLessEqual({"BRIDGE_AZURE_RESOURCE_ID", "BRIDGE_HEALTH_PORT", "NO_PROXY"}, names)
-        self.assertEqual(names - backticked(paragraph(README, "The container app's environment:")) - DEFERRED_README_ENV_VARS, set())
+        self.assertEqual(names - backticked(paragraph(README, "The container app's environment:")), set())
 
     def test_checklist_address_forms_cover_every_scheme_the_template_allows(self):
         description = TEMPLATE["parameters"]["allowedAddresses"]["metadata"]["description"]

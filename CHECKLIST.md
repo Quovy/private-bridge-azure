@@ -27,7 +27,9 @@ wizard.
   - the Datadog intake for your site (for example `*.datadoghq.com`) while the Datadog
     agent runs, which it does by default;
   - the Azure endpoints Container Apps needs: Microsoft Entra ID (`login.microsoftonline.com`),
-    Key Vault, Azure Monitor and the
+    Key Vault, Azure Monitor (which also covers optional Microsoft Sentinel DCR ingestion
+    through the `AzureMonitor` service tag or an AMPLS Private Link endpoint, with zero
+    extra public IPs) and the
     [platform's own dependencies](https://learn.microsoft.com/azure/container-apps/networking).
 
   [docs/design/contract.md](docs/design/contract.md#egress) lists every destination, with the
@@ -122,6 +124,15 @@ wizard.
       login kept in your Key Vault, and
       `https://<account>.file.core.windows.net/<share>` for an Azure file share. For
       example `https://ims.internal.example.com` and `rdp://desk-01.internal.example.com`.
+- [ ] Optional (Microsoft Sentinel): if you route Azure Monitor diagnostic logs
+      (`ContainerAppConsoleLogs`, `ContainerAppSystemLogs`, Key Vault `AuditEvent`) into an
+      existing Log Analytics or Microsoft Sentinel workspace, note its ARM resource ID for
+      `logAnalyticsWorkspaceResourceId`. If your SOC team also wants structured Quovy audit
+      events in `QuovyBridgeAudit_CL` (requires bridge `0.11.7+`, shipping in installer
+      `v0.9.0`), have them deploy `infra/sentinel/sentinel-dcr.bicep`
+      ([infra/sentinel/README.md](infra/sentinel/README.md)) and hand you its
+      `sentinelLogsEndpoint`, `sentinelDcrImmutableId` and (if the bridge installer should
+      assign `Monitoring Metrics Publisher`) `sentinelDcrResourceId` outputs.
 
 ## 2. In Quovy
 
@@ -378,6 +389,17 @@ resource itself (`.../subnets/<name>`) still is. `bridgectl.py redeploy` says th
   on that one secret; for a secret stored another way, run `./bridgectl.py grant-secret
   --vault <vault> --secret <name>`. The vault must use Azure role-based access control.
   Allow a few minutes for the grant; `status` shows whether each `kv://` address has one.
+- **Connect or manage Microsoft Sentinel audit export (bridge `0.11.7+`):** once your SOC
+  team has deployed `infra/sentinel/sentinel-dcr.bicep`
+  ([infra/sentinel/README.md](infra/sentinel/README.md)), configure or inspect DCR ingestion
+  with `./bridgectl.py sentinel set --endpoint <sentinelLogsEndpoint> --dcr-id
+  <sentinelDcrImmutableId> --dcr-resource-id <sentinelDcrResourceId>` and
+  `./bridgectl.py sentinel status --dcr-resource-id <sentinelDcrResourceId>` (or remove it
+  with `./bridgectl.py sentinel clear --dcr-resource-id <sentinelDcrResourceId>`). Pass
+  `--dcr-resource-id` when you want bridgectl to grant or remove `Monitoring Metrics
+  Publisher` on the DCR; omit it if your SOC team manages that role assignment in
+  `sentinel-dcr.bicep`. Ingestion uses the bridge's managed identity with zero shared keys
+  ([SECURITY.md](SECURITY.md#audit)).
 - **Change the network, registry or another template parameter:**
   `./bridgectl.py redeploy` re-runs the release template with the parameters of your
   last successful deployment and `keyStored` taken from the installation, shows a
