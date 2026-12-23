@@ -6,20 +6,21 @@ This is the complete list. Nothing else is created, changed or deleted.
 
 | When | Operation | Target | Performed by |
 | --- | --- | --- | --- |
-| Deployment | Create a Log Analytics workspace, a Key Vault, a user-assigned managed identity, a Container Apps environment and one container app | The resource group you chose | ARM template |
-| Deployment | Create the diagnostic setting `quovy-bridge-logs` on the Container Apps environment, sending its `ContainerAppConsoleLogs` and `ContainerAppSystemLogs` to the workspace | The resource group you chose | ARM template |
+| Deployment | Create a Log Analytics workspace (unless `logAnalyticsWorkspaceResourceId` names an existing Log Analytics or Microsoft Sentinel workspace), a Key Vault, a user-assigned managed identity, a Container Apps environment and one container app | The resource group you chose | ARM template |
+| Deployment | Create the diagnostic setting `quovy-bridge-logs` on the Container Apps environment (`ContainerAppConsoleLogs` and `ContainerAppSystemLogs`) and `quovy-bridge-vault-logs` on the Key Vault (`AuditEvent`), both targeting `<baseName>-logs` or the existing workspace in `logAnalyticsWorkspaceResourceId` (by resource ID only; the template never calls `listKeys()`) | The resource group you chose | ARM template |
 | Deployment | Create the bridge subnet, delegated to `Microsoft.App/environments` | **Your existing virtual network**, in its own resource group (`networkMode=existing`), or a new virtual network in the resource group you chose (`networkMode=new`) | ARM template |
 | Deployment | Create a NAT gateway and a public IP, and attach the gateway to the bridge subnet, only when `staticEgressIp` is true | The resource group you chose, and the subnet above | ARM template |
 | Deployment | Only when `keyVaultPrivateEndpoint` is true: create the subnet `<baseName>-vault-subnet` (not delegated) for the vault's endpoint; the private DNS zone `privatelink.vaultcore.azure.net` with the link `<baseName>-link` to the network; the private endpoint `<baseName>-vault-pe` (group `vault`) in that subnet with the zone group `default`; and set the vault's public network access to `Disabled` | **Your existing virtual network** (`networkMode=existing`) or the new one, and the resource group you chose | ARM template |
 | Deployment | Write one secret, `quovy-bridge-key`, from the wizard's bridge key field (the `@secure()` parameter `bridgeKey`), only when a key is given | The new Key Vault | ARM template |
 | Deployment | Assign `Key Vault Secrets User` (role id `4633458b-17de-408a-b874-0445c86b69e6`) to the bridge identity | The new Key Vault, whole vault | ARM template |
 | Deployment | Assign `AcrPull` (role id `7f951dda-4ed3-4680-a7ca-43fe172d538d`) to the bridge identity, only when `containerRegistryResourceId` is set (your own registry, opt-in) | **Your existing container registry**, at registry scope: every repository in it | ARM template |
+| Deployment | Assign `Monitoring Metrics Publisher` (role id `3913510d-42f4-4e42-8a64-420c390055eb`) to the bridge identity, only when `sentinelDcrResourceId` is set (optional Microsoft Sentinel DCR ingestion) | **Your existing Data Collection Rule**, scoped to that DCR only | ARM template |
 | Deployment | Store the PEM chain from `customCaCertificate` as the plain app secret `custom-ca`, mounted at `/etc/quovy/ca.pem` and named by `NODE_EXTRA_CA_CERTS`, only when a chain is given | The container app | ARM template |
 | Deployment | Run the `datadog-agent` container beside the bridge, with an `EmptyDir` volume `datadog-keys` mounted in both containers (the bridge writes Quovy's Datadog key there) and the plain secret `datadog-checks` (the agent's check, mounted as a file), unless `datadogAgent` is false or the bridge is parked | The container app | ARM template |
 | Deployment, with a pull token | Write the secrets `quovy-bridge-pull-token` (the token password from the `@secure()` parameter `pullToken`, with its expiry) and `quovy-bridge-import-state` (`{}`); create the identity `<baseName>-import-identity` and assign it `Key Vault Secrets User` (`4633458b-17de-408a-b874-0445c86b69e6`) on the first secret only and `Key Vault Secrets Officer` (`b86a8fe4-44ce-4948-aee5-eccb2c155cd7`) on the second only | The new Key Vault | ARM template |
 | Deployment, with a pull token | Assign `Container Registry Data Importer and Data Reader` (`577a9874-89fd-4f24-9dbd-b5034d0ad23a`) to the import identity, and run the deployment script `<baseName>-import-release` as that identity: `az acr import` of the bridge, release import job and Datadog agent digests, with the bridge's and the job's `.sig`/`.att` tags. Azure creates a temporary storage account and container instance for the script and deletes them when it succeeds | **Your existing container registry**, and the resource group you chose | ARM template |
 | Deployment, with a pull token | Create the Container Apps job `<baseName>-import` in the bridge environment; with `autoUpgrade`, assign `Container Apps Contributor` (`358470bc-b998-42bd-ab17-a7e34c199c0f`) to the import identity on the bridge's container app only | The resource group you chose, and the container app | ARM template |
-| Deployment | Leave a deployment-history entry for each module the template runs: `<baseName>-network`; `<baseName>-vault-endpoint` (with `keyVaultPrivateEndpoint`); `<baseName>-release-import` and `<baseName>-import-job` (with a pull token); and the nested `bridge-subnet-<hash>` (which writes the subnets) and `registry-access-<hash>` / `registry-import-access-<hash>` (private registry / pull token). Each records the module's parameters, never a secret: the `@secure()` values `bridgeKey` and `pullToken` are not written to deployment history (`release-import` passes `pullToken` only as the secret and the deployment script's `secureValue`), as Azure confirmed for `bridgeKey` under [The bridge key](#the-bridge-key). Deleting any of these entries is safe; `uninstall` does not remove them | The resource group you chose, except `bridge-subnet-<hash>` in **your existing virtual network's resource group** with `networkMode=existing`, and `registry-access-<hash>` / `registry-import-access-<hash>` in **your container registry's resource group** | ARM template |
+| Deployment | Leave a deployment-history entry for each module the template runs: `<baseName>-network`; `<baseName>-vault-endpoint` (with `keyVaultPrivateEndpoint`); `<baseName>-release-import` and `<baseName>-import-job` (with a pull token); and the nested `bridge-subnet-<hash>` (which writes the subnets), `registry-access-<hash>` / `registry-import-access-<hash>` (private registry / pull token) and `sentinel-access-<hash>` (with `sentinelDcrResourceId`). Each records the module's parameters, never a secret: the `@secure()` values `bridgeKey` and `pullToken` are not written to deployment history (`release-import` passes `pullToken` only as the secret and the deployment script's `secureValue`), as Azure confirmed for `bridgeKey` under [The bridge key](#the-bridge-key). Deleting any of these entries is safe; `uninstall` does not remove them | The resource group you chose, except `bridge-subnet-<hash>` in **your existing virtual network's resource group** with `networkMode=existing`, `registry-access-<hash>` / `registry-import-access-<hash>` in **your container registry's resource group**, and `sentinel-access-<hash>` in **your Data Collection Rule's resource group** | ARM template |
 | Every hour, with a pull token | The job reads `quovy-bridge-pull-token`; when Quovy's `stable` release is not in your registry and its signature verifies, `az acr import`s it with its `.sig`/`.att` tags; writes a new version of `quovy-bridge-import-state` (value and tags: result, digest, version, time, failure count, message). With `autoUpgrade`, also updates the container app's bridge image to that digest (one new revision) | **Your existing container registry**, the new Key Vault, the container app | The release import job |
 | `install` | `cosign verify` of the release's image, then create the Template Spec `quovy-private-bridge` holding the release template, with the images as its defaults, and the wizard. By default the images are Quovy's and nothing else is written. With `--registry`, first the same import as `import-image` (skipped when a digest is already there) for the bridge and the Datadog agent, and your copies become the defaults | The resource group you chose, and with `--registry` **your existing container registry** | bridgectl.py |
 | `import-image` | `az acr import` of one image digest from Quovy's registry under its version tag, plus the cosign signature and attestation tags beside it; then a read of that manifest and `cosign verify` of the copy (required when the signing identity is known; `--skip-signature` skips it with a warning). With `--agent-digest`, also the Datadog agent digest under its version tag | **Your existing container registry** | bridgectl.py |
@@ -32,6 +33,7 @@ This is the complete list. Nothing else is created, changed or deleted.
 | `allow add`, `allow remove` | Update the container app: rewrite `BRIDGE_ALLOWED_ORIGINS` (one new revision) | The container app | bridgectl.py |
 | `identity-scope add`, `identity-scope remove` | Update the container app: rewrite `BRIDGE_AZURE_IDENTITY_SCOPES` (one new revision) | The container app | bridgectl.py |
 | `smb-login` | Update the container app: rewrite `BRIDGE_SMB_CREDENTIALS` (the account name and the `kv://` address of its password, never the password; one new revision) | The container app | bridgectl.py |
+| `sentinel set`, `sentinel clear` | Update the container app: set or remove `BRIDGE_SENTINEL_ENDPOINT`, `BRIDGE_SENTINEL_DCR_ID` and `BRIDGE_SENTINEL_STREAM` (one new revision). With `--dcr-resource-id`, `sentinel set` also assigns `Monitoring Metrics Publisher` to the bridge identity on that Data Collection Rule, and `sentinel clear` deletes that assignment | The container app, and with `--dcr-resource-id` **your existing Data Collection Rule** | bridgectl.py |
 | `upgrade` | `cosign verify` of the new digest first (`--skip-signature` skips it with a warning); then update the container app: change the image to the digest `releases.json` pins (one new revision) | The container app | bridgectl.py |
 | `grant-storage` | Assign `Storage Blob Data Reader` on one blob container, or `Storage File Data Privileged Reader` on a storage account (Azure takes no assignment on a single share), to the bridge identity. The privileged role is the only one Azure honours for file reads over REST with a managed identity; it is read-only but bypasses the shares' NTFS ACLs, so it reads every file in every share of the account. With `--write`, `Storage File Data Privileged Contributor` on the storage account instead: it can read, write and delete every file in every share of the account, whatever the NTFS ACLs say. Azure offers no narrower scope; the paths Quovy writes to are limited by the integration's path policy in Quovy, not by Azure | **Your existing storage account** | bridgectl.py |
 | `grant-secret` | Assign `Key Vault Secrets User` to the bridge identity on one secret (`--secret`), or on the whole vault (`--all-secrets`, which lets the bridge read the value of every secret in it, including ones added later). Refused for a vault that uses access policies | **Your existing Key Vault** | bridgectl.py |
@@ -40,18 +42,22 @@ This is the complete list. Nothing else is created, changed or deleted.
 | `set-pull-token` | `PUT` the secrets `quovy-bridge-pull-token` (with its expiry) and `quovy-bridge-import-state` (`{}`); with a new token name, update the job's `PULL_TOKEN_NAME` | The new Key Vault, the release import job | bridgectl.py |
 | `uninstall` | After you type the resource group name: delete every role assignment the bridge and import identities hold, wherever its scope; then every resource tagged `workload=quovy-private-bridge` in it, and the bridge and vault subnets from your network; then purge the soft-deleted Key Vault unless it has purge protection. It refuses while other container apps run in the bridge environment, and keeps a template-created network that holds subnets of yours | The resource group you chose, **your existing virtual network**, and the scopes of those role assignments (such as your registry, storage account or Key Vault) | bridgectl.py |
 | `connect` | Nothing of its own: it prints, then runs in order, the commands above that one connection needs (`grant-storage`, `store-login` or `grant-secret`, `smb-login`, `set-database-credentials`, `allow add`, `identity-scope add`), each making the writes of its row. `--dry-run` only prints them | As those rows | bridgectl.py |
-| `list`, `status`, `logs`, `allow list`, `identity-scope list`, `connections` | Nothing. Read-only queries of the container app, its replicas and the Log Analytics workspace; `status` also reads the role assignments on each `kv://` address's secret and vault, and `connections` those the bridge identity holds | (nothing) | bridgectl.py |
+| `list`, `status`, `logs`, `allow list`, `identity-scope list`, `sentinel status`, `connections` | Nothing. Read-only queries of the container app, its replicas and the Log Analytics workspace; `status` also reads the role assignments on each `kv://` address's secret and vault, `sentinel status` reads the Sentinel environment variables and (with `--dcr-resource-id`) checks the DCR role assignment, and `connections` reads the role assignments the bridge identity holds | (nothing) | bridgectl.py |
 
 By default one row touches a resource you already own: the subnet added to your network.
 With your own registry, the `AcrPull` grant on it and the image written into it are two
 more. With a pull token, the import identity's role on that registry and
 the job's hourly imports into it are a fourth and fifth. With `keyVaultPrivateEndpoint`,
-the vault subnet and the DNS zone link on your network are two more. The template writes
+the vault subnet and the DNS zone link on your network are two more. With
+`sentinelDcrResourceId`, the `Monitoring Metrics Publisher` grant on your Data Collection
+Rule is one more. The template writes
 the bridge key secret only when the deployment is given one, and the two pull token
 secrets only when it is given a token; a redeploy without them leaves the stored ones alone.
-`grant-storage`, `grant-secret` and `store-login` also write to resources you own (a
-storage account, a Key Vault), and only when you run them; `uninstall` deletes the role
-assignments they and the template made there.
+`grant-storage`, `grant-secret`, `store-login` and `sentinel set --dcr-resource-id` also
+write to resources you own (a storage account, a Key Vault, a Data Collection Rule), and
+only when you run them; `uninstall` deletes the role assignments they and the template made
+there, and never deletes an external Log Analytics or Microsoft Sentinel workspace named by
+`logAnalyticsWorkspaceResourceId`.
 
 With your own registry, the `AcrPull` grant is made at registry scope, not on the
 `quovy-bridge` repository, so the bridge identity can pull any image in that registry. Use a registry dedicated to
@@ -449,9 +455,15 @@ HTTPS to `quovybridge.azurecr.io`, its layers on `*.blob.core.windows.net` and
 ## Audit
 
 **In your subscription.** The bridge writes structured log lines to stdout, which
-Container Apps sends to the `<baseName>-logs` Log Analytics workspace (table
-`ContainerAppConsoleLogs`, retention `logRetentionDays`, default 90). `bridgectl.py
-status` shows the last 20 of them and `bridgectl.py logs` the raw lines. What they contain:
+Container Apps sends to `<baseName>-logs` or to the existing Log Analytics / Microsoft
+Sentinel workspace named by `logAnalyticsWorkspaceResourceId` (table
+`ContainerAppConsoleLogs`, plus `ContainerAppSystemLogs`, through diagnostic setting
+`quovy-bridge-logs`; retention `logRetentionDays`, default 90 for a workspace the template
+creates). The bridge's Key Vault sends `AuditEvent` logs to the same workspace through
+diagnostic setting `quovy-bridge-vault-logs`, recording each secret read and write. Both
+diagnostic settings bind by workspace resource ID only; the template never calls
+`listKeys()` and never reads a workspace shared key. `bridgectl.py status` shows the last
+20 bridge log lines and `bridgectl.py logs` the raw lines. What they contain:
 
 - `bridge.query`: the database address, **the full text of the SQL statement**, the
   row count or the refusal reason, and the duration. Parameter values are not logged.
@@ -472,8 +484,44 @@ Reader on it, and set `logRetentionDays` to your retention policy.
 
 Every deployment, role assignment, `set-key`
 update and replica change is an ordinary Azure Resource Manager operation and appears
-in the Azure Activity Log. Key Vault's own diagnostic logs, if you enable them,
-record each read of the secret.
+in the Azure Activity Log.
+
+**Microsoft Sentinel.** The package supports two complementary feeds into Microsoft
+Sentinel:
+
+1. **Azure Monitor diagnostic logs.** Route the Container Apps and Key Vault diagnostic
+   logs above directly into your Sentinel workspace via `logAnalyticsWorkspaceResourceId`
+   (no `<baseName>-logs` workspace created; no workspace shared keys).
+2. **Structured Quovy audit batches (`QuovyBridgeAudit_CL`).** On bridge `0.11.7` or later,
+   the bridge can push high-level Quovy audit events (actor and `OnBehalfOfEmail` identity,
+   `ClientIp`, `AgentRunId`, and target/share/path/operation/status including policy-denied
+   calls; see [infra/sentinel/README.md](infra/sentinel/README.md) for the full 21-column
+   schema) to a custom Analytics table `QuovyBridgeAudit_CL` through the Azure Monitor Logs
+   Ingestion API and a Data Collection Rule (DCR) you own. Your SOC team deploys the
+   standalone template `infra/sentinel/sentinel-dcr.bicep` (documented with the KQL hunting
+   pack in [infra/sentinel/README.md](infra/sentinel/README.md)) and supplies its outputs at
+   install (`sentinelLogsEndpoint`, `sentinelDcrImmutableId`, optional `sentinelStreamName`,
+   `sentinelDcrResourceId`) or afterward with `bridgectl.py sentinel set`.
+
+Security properties of Sentinel DCR ingestion:
+
+- **Zero shared keys or Entra client secrets.** The bridge authenticates to Azure Monitor
+  with its user-assigned managed identity (`<baseName>-identity`), minting short-lived
+  Entra ID tokens for `https://monitor.azure.com/.default`. No shared key, workspace key
+  or client secret is created, stored or transmitted.
+- **Least-privilege RBAC.** The bridge identity receives only `Monitoring Metrics
+  Publisher` scoped strictly to the single DCR (assigned by `sentinel-access.bicep` when
+  `sentinelDcrResourceId` is set, by `bridgectl.py sentinel set --dcr-resource-id`, or by
+  the SOC team's `infra/sentinel/sentinel-dcr.bicep` via `bridgeIdentityPrincipalId`). It
+  cannot read, query or modify data in the Sentinel workspace.
+- **No extra public egress.** Ingestion traffic uses the existing `AzureMonitor` service
+  tag over HTTPS (port 443), or stays on your private network through an Azure Monitor
+  Private Link Scope (AMPLS) Data Collection Endpoint (`dataCollectionEndpointId` in
+  `sentinel-dcr.bicep`).
+- **End-to-end correlation.** SOC analysts can correlate `QuovyBridgeAudit_CL` with
+  `ContainerAppConsoleLogs`, Key Vault `AuditEvent` (`AzureDiagnostics`), Azure Storage
+  `StorageFileLogs` and VNet Flow Logs (`NTANetAnalytics`) in the same Sentinel workspace
+  using the KQL queries in [infra/sentinel/README.md](infra/sentinel/README.md).
 
 Log Analytics alone is not a tamper-evident archive. Apply your own Azure Monitor or
 SIEM retention and access controls where logs are compliance evidence.
