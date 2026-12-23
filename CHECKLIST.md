@@ -128,8 +128,8 @@ wizard.
       (`ContainerAppConsoleLogs`, `ContainerAppSystemLogs`, Key Vault `AuditEvent`) into an
       existing Log Analytics or Microsoft Sentinel workspace, note its ARM resource ID for
       `logAnalyticsWorkspaceResourceId`. If your SOC team also wants structured Quovy audit
-      events in `QuovyBridgeAudit_CL` (requires bridge `0.11.7+`, shipping in installer
-      `v0.9.0`), have them deploy `infra/sentinel/sentinel-dcr.bicep`
+      events in `QuovyBridgeAudit_CL` (bridge `0.11.7+`, installer `v0.9.0+`), have them deploy
+      `infra/sentinel/sentinel-dcr.bicep`
       ([infra/sentinel/README.md](infra/sentinel/README.md)) and hand you its
       `sentinelLogsEndpoint`, `sentinelDcrImmutableId` and (if the bridge installer should
       assign `Monitoring Metrics Publisher`) `sentinelDcrResourceId` outputs.

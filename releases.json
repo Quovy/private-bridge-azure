@@ -38,5 +38,15 @@
     "agentImage": "quovybridge.azurecr.io/datadog-agent@sha256:b6a7cecc31e11846421eb6beb107f9c765025dc78d54dd18c625ef8d054750eb",
     "agentSource": "gcr.io/datadoghq/agent@sha256:b6a7cecc31e11846421eb6beb107f9c765025dc78d54dd18c625ef8d054750eb",
     "importImage": "quovybridge.azurecr.io/quovy-bridge-import@sha256:10a8c2dc93092370df5144c38b5503af40362c3f638d14c0b7d023a1de504697"
+  },
+  {
+    "version": "0.9.0",
+    "bridge": "0.11.7",
+    "image": "quovybridge.azurecr.io/quovy-bridge@sha256:b38dd4e503b3d52ddea7fecf8a64580e01ed2618124652606bd367eb527a9ff5",
+    "signingIdentity": "https://github.com/Quovy/quovy/.github/workflows/bridge-image.yml@refs/heads/main",
+    "agent": "7.84.6",
+    "agentImage": "quovybridge.azurecr.io/datadog-agent@sha256:b6a7cecc31e11846421eb6beb107f9c765025dc78d54dd18c625ef8d054750eb",
+    "agentSource": "gcr.io/datadoghq/agent@sha256:b6a7cecc31e11846421eb6beb107f9c765025dc78d54dd18c625ef8d054750eb",
+    "importImage": "quovybridge.azurecr.io/quovy-bridge-import@sha256:10a8c2dc93092370df5144c38b5503af40362c3f638d14c0b7d023a1de504697"
   }
 ]
