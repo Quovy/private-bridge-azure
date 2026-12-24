@@ -5,12 +5,14 @@ asserts on the resulting ARM JSON without needing Azure access.
 """
 
 import json
+import re
 import subprocess
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_PATH = ROOT / "infra" / "sentinel" / "sentinel-dcr.bicep"
+README_PATH = ROOT / "infra" / "sentinel" / "README.md"
 
 EXPECTED_COLUMNS = [
     {"name": "TimeGenerated", "type": "datetime"},
@@ -210,6 +212,48 @@ class SentinelTemplateTest(unittest.TestCase):
         self.assertIn("Microsoft.Insights/dataCollectionRules", outputs["sentinelDcrResourceId"]["value"])
         self.assertIn("Microsoft.OperationalInsights/workspaces", outputs["workspaceResourceId"]["value"])
         self.assertEqual(outputs["sentinelStreamName"]["value"], "[variables('validStreamName')]")
+
+
+class SentinelReadmeKqlTest(unittest.TestCase):
+    readme: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.readme = README_PATH.read_text(encoding="utf-8")
+
+    def _kql_block(self, heading_prefix: str) -> str:
+        pattern = rf"^### {re.escape(heading_prefix)} .*?^```kql\n(.*?)^```"
+        match = re.search(pattern, self.readme, flags=re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(match, f"expected a ```kql block under ### {heading_prefix}")
+        assert match is not None
+        return match.group(1)
+
+    def test_query_c_uses_valid_nta_columns_and_inbound_pe_flows(self) -> None:
+        query_c = self._kql_block("C.")
+        self.assertNotIn("NSGRules", query_c)
+        for col in (
+            "NsgRule",
+            "AclRule",
+            "FlowDirection",
+            "AllowedInFlows",
+            "AllowedOutFlows",
+            "DeniedInFlows",
+            "DeniedOutFlows",
+        ):
+            self.assertIn(col, query_c)
+
+    def test_query_d_guards_dynamic_azure_diagnostics_columns(self) -> None:
+        query_d = self._kql_block("D.")
+        self.assertNotIn("coalesce(tostring(identity_claim_oid_g)", query_d)
+        for col in (
+            "id_s",
+            "httpStatusCode_d",
+            "identity_claim_http_schemas_microsoft_com_identity_claims_objectidentifier_g",
+            "identity_claim_http_schemas_xmlsoap_org_ws_2005_05_identity_claims_upn_s",
+        ):
+            self.assertIn(f'column_ifexists("{col}"', query_d)
+        self.assertIn("case(", query_d)
+        self.assertIn("isnotempty(", query_d)
 
 
 if __name__ == "__main__":

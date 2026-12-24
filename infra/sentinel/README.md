@@ -99,6 +99,8 @@ az network watcher flow-log create \
   --enabled true
 ```
 
+> **Note (Consumption Container Apps):** On a Consumption Azure Container Apps environment (`Microsoft.App/environments`), Microsoft manages the underlying hypervisor NICs, so VNet Flow Logs record Private Link traffic on the **Private Endpoint network interfaces** (inbound to the Private Endpoint subnet, `FlowDirection == "I"`) rather than outbound internet flows from the delegated bridge subnet. Outbound internet flows from the bridge subnet only appear in VNet Flow Logs when egress routes through a customer-managed NAT Gateway, Azure Firewall, or Dedicated workload profile.
+
 ---
 
 ## 3. Microsoft Sentinel KQL Hunting & Analytics Pack
@@ -204,7 +206,7 @@ bridgeEvents
 
 ### C. Join `ContainerAppConsoleLogs` and `NTANetAnalytics` (`SrcIp -> DestIp:DestPort` + NSG drops)
 
-Correlates Private Bridge container logs with VNet Flow Logs (`NTANetAnalytics`) from the bridge subnet (`10.0.250.0/27` in this example) to investigate egress destinations and NSG drops.
+Correlates Private Bridge container logs with VNet Flow Logs (`NTANetAnalytics`) from the bridge subnet (`10.0.250.0/27` in this example) to investigate egress destinations, Private Endpoint NIC flows, and NSG drops. Projects both inbound (`AllowedInFlows` / `DeniedInFlows`) and outbound (`AllowedOutFlows` / `DeniedOutFlows`) counts so inbound Private Link flows captured at Private Endpoint NICs (`FlowDirection == "I"`) show nonzero flow counts alongside delegated-subnet egress flows.
 
 ```kql
 let lookback = 6h;
@@ -217,14 +219,18 @@ let netFlows = NTANetAnalytics
     | project
         FlowTime = TimeGenerated,
         TimeBucket = bin(TimeGenerated, 5m),
+        FlowDirection,
         SrcIp,
         DestIp,
         DestPort,
         L4Protocol,
         FlowStatus,
         IsDropped,
-        NSGRules,
+        NsgRule,
+        AclRule,
+        AllowedInFlows,
         AllowedOutFlows,
+        DeniedInFlows,
         DeniedOutFlows;
 let appLogs = ContainerAppConsoleLogs
     | where TimeGenerated > ago(lookback)
@@ -238,14 +244,18 @@ netFlows
 | project
     FlowTime,
     ContainerAppName,
+    FlowDirection,
     SrcIp,
     DestIp,
     DestPort,
     L4Protocol,
     FlowStatus,
     IsDropped,
-    NSGRules,
+    NsgRule,
+    AclRule,
+    AllowedInFlows,
     AllowedOutFlows,
+    DeniedInFlows,
     DeniedOutFlows,
     LogLines,
     SampleLog
@@ -254,23 +264,39 @@ netFlows
 
 ### D. Key Vault `AzureDiagnostics` `SecretGet` audit
 
-Tracks every secret read on the Private Bridge Key Vault (bridge key, pull token, SMB or database credentials) and highlights non-success reads or unexpected caller IPs.
+Tracks every secret read on the Private Bridge Key Vault (bridge key, pull token, SMB or database credentials) and highlights non-success reads or unexpected caller IPs. Dynamic `AzureDiagnostics` columns are guarded with `column_ifexists(...)` so the query still compiles in workspaces before the first matching event materializes them.
 
 ```kql
 AzureDiagnostics
 | where TimeGenerated > ago(24h)
 | where ResourceProvider == "MICROSOFT.KEYVAULT"
 | where OperationName == "SecretGet"
-| extend SecretName = tostring(split(id_s, "/")[4])
+| extend
+    SecretUri = column_ifexists("id_s", ""),
+    CallerOid = tostring(column_ifexists("identity_claim_http_schemas_microsoft_com_identity_claims_objectidentifier_g", "")),
+    CallerOidShort = tostring(column_ifexists("identity_claim_oid_g", "")),
+    CallerAppId = tostring(column_ifexists("identity_claim_appid_g", "")),
+    CallerUpn = column_ifexists("identity_claim_http_schemas_xmlsoap_org_ws_2005_05_identity_claims_upn_s", ""),
+    CallerUpnShort = column_ifexists("identity_claim_upn_s", ""),
+    HttpStatusCode = column_ifexists("httpStatusCode_d", real(null))
+| extend
+    SecretName = tostring(split(SecretUri, "/")[4]),
+    CallerIdentity = case(
+        isnotempty(CallerUpn), CallerUpn,
+        isnotempty(CallerUpnShort), CallerUpnShort,
+        isnotempty(CallerOid), CallerOid,
+        isnotempty(CallerOidShort), CallerOidShort,
+        CallerAppId
+    )
 | project
     TimeGenerated,
     KeyVault = Resource,
     SecretName,
     CallerIPAddress,
-    CallerIdentity = coalesce(tostring(identity_claim_oid_g), tostring(identity_claim_appid_g), identity_claim_upn_s),
+    CallerIdentity,
     ResultType,
     ResultSignature,
-    httpStatusCode_d,
+    HttpStatusCode,
     CorrelationId
 | order by TimeGenerated desc
 ```
