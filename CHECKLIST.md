@@ -285,8 +285,9 @@ resource itself (`.../subnets/<name>`) still is. `bridgectl.py redeploy` says th
   with one, so `allow add` refuses it unless `releases.json` shows the installed release
   reads Key Vault, or you pass `--yes`).
   Each change is one new revision, so a running bridge restarts and any open remote
-  desktop session ends. Removing the last address needs `--yes`, because a bridge with
-  an empty allowlist refuses to start.
+  desktop session ends. On bridge 0.11.6 or later (confirmed by `releases.json`), removing
+  the last address leaves the bridge connected idle with no targets; on older or unlisted
+  images it needs `--yes`, because an empty allowlist refuses to start.
 - **Call an API protected by Microsoft Entra ID:** allow its server, then
   `./bridgectl.py identity-scope add https://<host> --scope api://<application id>/.default`
   (`identity-scope list` shows them, `identity-scope remove <origin>` drops one). In Entra,
