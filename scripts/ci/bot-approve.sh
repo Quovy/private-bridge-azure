@@ -1,52 +1,6 @@
 #!/usr/bin/env bash
-#
-# Approve an open PR as quovy-bot when the ruleset umbrellas are green
-# and the review is clean. Never merges.
-#
-# Only "Required CI Checks" and "Required PR Checks" count (see
-# UMBRELLA_CHECKS). Those jobs already `needs:` every merge-blocking
-# sibling, so a new lint/unit/scan job is folded in without listing it
-# here. Advisory checks (Security, CodeQL, Deploy Infra) are ignored.
-#
-# Reviewer bots (Cursor Bugbot, Devin) are a separate "must have run on
-# this SHA" gate — not pass/fail. Whatever they find surfaces as review
-# threads, which the unresolved-thread check already blocks on; all this
-# gate asserts is that they got a look before quovy-bot signs off.
-#
-# Usage:
-#   bot-approve.sh --pr <number>
-#   bot-approve.sh --sha <head-sha>
-#   bot-approve.sh --all
-#   bot-approve.sh --decide --state OPEN --draft false --author alice \
-#     --pending 0 --failing 0 --unresolved 0 --changes-requested 0 \
-#     --bot-review none
-#
-# Env:
-#   GH_TOKEN              — token that can submit reviews (quovy-bot app)
-#   GH_READ_TOKEN         — token that can read checks + threads (defaults
-#                           to GH_TOKEN). Installation tokens often lack
-#                           Checks: Read; pass github.token here.
-#   GITHUB_REPOSITORY     — owner/repo (or GH_REPO)
-#   BOT_LOGIN             — default quovy-bot[bot]
-#   THIS_WORKFLOW_NAME    — default "Bot Approve" (excluded from the tally)
-#   THIS_JOB_NAME         — default "Bot Approve"
-#   UMBRELLA_CHECKS       — comma-separated check names that must be green
-#                           (default: Required CI Checks,Required PR Checks)
-#   REVIEWER_CHECKS       — comma-separated checks that must have run on the
-#                           head SHA (default: Cursor Bugbot). Any conclusion
-#                           counts; this is not a pass/fail gate.
-#   REVIEWER_LOGINS       — comma-separated review authors that must have
-#                           reviewed the head SHA (default:
-#                           devin-ai-integration). A `[bot]` suffix is ignored.
-#   DEFAULT_BRANCH        — default main (only used by --all)
-#
-# The reviewer gate fails closed on purpose: there is no deadline after
-# which quovy-bot approves anyway, because such a deadline would re-open
-# the hole the gate exists to close. The cost is a real stall risk — if a
-# reviewer bot is renamed, uninstalled, or down, nothing recovers
-# automatically. Escape hatches: set REVIEWER_CHECKS= or REVIEWER_LOGINS=
-# (empty) to disable that half of the gate, or run the Bot Approve
-# workflow via workflow_dispatch with the env override.
+# Approve an open PR as quovy-bot when UMBRELLA_CHECKS are green and reviews are clean; never merges.
+# Reviewer bots (REVIEWER_CHECKS, REVIEWER_LOGINS) fail closed as a have-run gate with no deadline; set empty to bypass.
 set -euo pipefail
 
 BOT_LOGIN="${BOT_LOGIN:-quovy-bot[bot]}"
@@ -84,11 +38,8 @@ usage() {
   exit 2
 }
 
-# --- decision (pure; unit-tested) -------------------------------------------
-
-# CheckRun: self checks must not count, or this workflow waiting on itself
-# never approves. Unknown conclusions fail closed so a new GitHub state
-# cannot be treated as green.
+# Exclude self checks so this workflow never waits on itself; unknown
+# conclusions fail closed so new GitHub states are never treated as green.
 classify_checkrun() {
   local name="${1:-}" workflow="${2:-}" status="${3:-}" conclusion="${4:-}"
   if [[ "$workflow" == "$THIS_WORKFLOW_NAME" || "$name" == "$THIS_JOB_NAME" ]]; then
@@ -160,10 +111,8 @@ is_reviewer_login() {
   return 1
 }
 
-# Have-run, not pass/fail: a reviewer bot that finished with findings has
-# done its job (the findings block separately as unresolved threads), and
-# one that deliberately skips a PR (SKIPPED/NEUTRAL) must not block it.
-# CANCELLED/STALE/'' mean this instance never finished — keep waiting.
+# Have-run, not pass/fail: completed reviews with findings block via threads,
+# and SKIPPED/NEUTRAL must not block; only CANCELLED/STALE/'' stay pending.
 classify_reviewer_checkrun() {
   local status="${1:-}" conclusion="${2:-}"
   case "$status" in
@@ -186,12 +135,8 @@ is_bot_pr_author() {
   [[ "$author" == *'[bot]' ]] || [[ "$author" == "dependabot" ]]
 }
 
-# pending + existing approval: keep it. A re-run is not a failure, and
-# dismissing would flicker the review on every check restart. The next
-# completed-workflow event dismisses if that re-run fails.
-#
-# pending does block a *new* approval — "no failing CI" is not the same
-# as "CI has not finished."
+# Pending keeps an existing approval (re-runs should not flicker reviews),
+# but blocks a new approval until CI finishes.
 decide() {
   local state="$1" draft="$2" author="$3"
   local pending="$4" failing="$5" unresolved="$6" changes="$7"
@@ -231,8 +176,6 @@ decide() {
   fi
   echo approve
 }
-
-# --- --decide (no network) --------------------------------------------------
 
 run_decide_cli() {
   local state="" draft="false" author=""
@@ -282,8 +225,6 @@ run_decide_cli() {
   decide "$state" "$draft" "$author" "$pending" "$failing" "$unresolved" "$changes" "$bot_review"
 }
 
-# --- GitHub I/O -------------------------------------------------------------
-
 need_gh() {
   if [[ -z "${GH_TOKEN:-}" ]]; then
     echo "GH_TOKEN is not set. Resolve: mint a quovy-bot installation token (App ID 3567342) and export it." >&2
@@ -304,9 +245,8 @@ _gql_pr() {
   shift
   local owner="${GH_REPO%%/*}"
   local repo="${GH_REPO##*/}"
-  # Extra -F flags are the optional cursors. Paginate threads and checks
-  # independently so a second page of one is not appended twice to the other.
-  # GraphQL is sent as a literal; nothing in it should expand in bash.
+  # Paginate threads and checks independently so a second page of one does not
+  # duplicate the other; GraphQL is single-quoted so bash expands nothing.
   # shellcheck disable=SC2016
   gh api graphql -f query='
     query($owner:String!, $name:String!, $number:Int!, $threadCursor:String, $checkCursor:String) {
@@ -424,11 +364,8 @@ fetch_pr() {
     '$meta + {reviews:$reviews, allReviews:$allReviews, threads:$threads, checks:$checks}'
 }
 
-# GitHub keeps every check run recorded for a name on a SHA, superseded ones
-# included. A required check that failed and was re-run green leaves both in
-# the rollup, so classifying every node counts the stale FAILURE forever — the
-# PR can then never be approved without a new commit. Keep only the newest run
-# per name (what the UI and `gh pr checks` show) before classifying.
+# GitHub keeps superseded check runs in the rollup; keep only the newest run
+# per name so a re-run that turned green is not blocked by its stale FAILURE.
 newest_per_name() {
   jq -c '
     [.[] | select(. != null)]
@@ -450,8 +387,7 @@ newest_per_name() {
   '
 }
 
-# Echoes "pending=<n> failing=<n>" for a JSON array of statusCheckRollup
-# context nodes. Umbrellas absent from the rollup count as pending.
+# Umbrellas absent from the rollup count as pending.
 tally_checks() {
   local checks_json="$1"
   local pending=0 failing=0
@@ -495,14 +431,8 @@ tally_checks() {
   echo "pending=${pending} failing=${failing}"
 }
 
-# Echoes how many REVIEWER_CHECKS have not yet run on this SHA.
-#
-# Deliberately does NOT use newest_per_name: umbrellas are a pass/fail
-# state where only the current run is true, but "has this bot looked at
-# this SHA" is monotonic — once any instance completes, the review it
-# produced exists and a later CANCELLED re-trigger cannot un-run it.
-# Scanning every instance also keeps the gate from flapping back to
-# pending, which for an unbounded gate would mean a permanent stall.
+# Deliberately skips newest_per_name: "bot looked at this SHA" is monotonic,
+# so a later CANCELLED re-trigger must not flap an unbounded gate back to pending.
 reviewer_checks_pending() {
   local checks_json="$1"
   local check seen="|"
@@ -527,9 +457,7 @@ reviewer_checks_pending() {
   echo "$pending"
 }
 
-# Echoes how many REVIEWER_LOGINS have not reviewed this exact head SHA.
-# A review left on an earlier commit does not carry forward — the code it
-# looked at is gone.
+# Only reviews on the exact head SHA count; earlier commits do not carry forward.
 reviewer_logins_pending() {
   local reviews_json="$1" head="$2"
   local pending=0 login found
@@ -555,9 +483,7 @@ tally_from_pr() {
   pending="${pending_kv#pending=}"
   failing="${failing_kv#failing=}"
 
-  # tally_checks() is pure and sees only the checks array, so the reviewer
-  # gate — which needs the PR author, head oid and review list — folds its
-  # own pending count in here instead.
+  # Reviewer gate folds in here so tally_checks() stays pure over the checks array.
   local author
   author="$(echo "$pr_json" | jq -r '.author.login // ""')"
   if ! is_bot_pr_author "$author"; then
@@ -704,8 +630,6 @@ evaluate_all() {
   done
   return "$failed"
 }
-
-# --- main -------------------------------------------------------------------
 
 case "${1:-}" in
   --decide)
