@@ -53,9 +53,7 @@ def last_bridge_deployment(subscription, resource_group):
     return max(deployments, key=lambda d: d.get("timestamp") or "")
 
 
-# The tags the template sets itself: a customer tag of the same name must not be
-# replayed as a customer tag (the template owns it), and union() has the template
-# win anyway. Keyed by resource name, everything else a customer added rides along.
+# Template-owned tags excluded from customer resourceTags; union() also gives template tags priority.
 TEMPLATE_OWNED_TAG_KEYS = frozenset(containerapp.app_tags(0, False, False, False))
 
 
@@ -168,9 +166,7 @@ def redeploy_parameters(
     # Read from the installation, never from the old deployment: a redeploy that
     # passed keyStored=false would detach a stored key and park the bridge.
     parameters["keyStored"] = {"value": record["keyStoredTag"] == "true"}
-    # Also from the installation: a deployment made before healthPort existed
-    # would otherwise take the template default and probe an image that may
-    # predate /healthz.
+    # Read from the installation: pre-healthPort deployments would otherwise probe an image without /healthz.
     if health_port_value is None:
         health_port_value = containerapp.health_port(record) or 0
     parameters["healthPort"] = {"value": health_port_value}
@@ -300,9 +296,8 @@ def cmd_redeploy(args):
     if datadog_agent and record["agent"] is None:
         agent_image = local_release_agent_image(args.subscription, record)
     job = release_import.import_job(args.subscription, record)
-    # Read every bridge resource's tags once, before what-if: the customer's tags go into
-    # resourceTags so the deployment keeps them (what-if then shows no tag change), and the
-    # same snapshot is the backstop restore_tags diffs against afterwards.
+    # Snapshot tags once before what-if: customer tags go into resourceTags (no tag diff)
+    # and the same snapshot backs restore_tags afterwards.
     resources = discovery.tagged_resources(args.subscription, record["resourceGroup"])
     before_tags = tags_by_id(resources)
     resource_tags = customer_tags_by_name(resources)

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# This repository is public. Fail on anything that must never be published:
-# customer names, Quovy's own test networks and staging hosts, cloud account
-# ids, internal resource names, ticket ids and rehearsal resource groups.
-# The deny list lives here so the rule outlives any one review.
+# Public-repo guard: fail if any tracked file contains denied internal or customer strings.
 set -euo pipefail
 
 project_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,13 +26,8 @@ patterns=(
   'private 192.168.x address|(^|[^0-9.])192\.168\.[0-9]{1,3}\.[0-9]{1,3}'
 )
 
-# Allowed tokens are removed from a matching line before it is re-tested, so
-# an allowed value never hides a denied one beside it: documentation ranges,
-# the nil GUID used as a placeholder, and Azure built-in role definition ids
-# (Key Vault Secrets User and Officer, AcrPull, Container Registry Data Importer and
-# Data Reader, Container Apps Contributor, Monitoring Metrics Publisher), and the signing identities, by exact name,
-# that releases.json and the docs print for cosign verify: the bridge image's and the
-# release import job's.
+# Strip allowed tokens (doc ranges, nil GUID, built-in role IDs, cosign signing identities)
+# before re-testing so an allowed token never hides a denied one on the same line.
 allow='10\.0\.[0-9]{1,3}\.[0-9]{1,3}'
 allow+='|00000000-0000-0000-0000-000000000000'
 allow+='|roleDefinitions/[0-9a-f-]{36}'
