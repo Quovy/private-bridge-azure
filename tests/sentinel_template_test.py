@@ -38,6 +38,38 @@ EXPECTED_COLUMNS = [
     {"name": "Metadata", "type": "dynamic"},
 ]
 
+EXPECTED_COLUMN_NAMES = {col["name"] for col in EXPECTED_COLUMNS}
+
+KQL_KEYWORDS = frozenset(
+    {
+        "and",
+        "asc",
+        "by",
+        "contains",
+        "desc",
+        "expand",
+        "extend",
+        "has",
+        "in",
+        "inner",
+        "join",
+        "kind",
+        "leftouter",
+        "let",
+        "mv",
+        "not",
+        "on",
+        "or",
+        "order",
+        "project",
+        "sort",
+        "summarize",
+        "to",
+        "typeof",
+        "where",
+    }
+)
+
 MONITORING_METRICS_PUBLISHER = "roleDefinitions/3913510d-42f4-4e42-8a64-420c390055eb"
 
 EXPECTED_OUTPUTS = {
@@ -221,12 +253,127 @@ class SentinelReadmeKqlTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.readme = README_PATH.read_text(encoding="utf-8")
 
-    def _kql_block(self, heading_prefix: str) -> str:
-        pattern = rf"^### {re.escape(heading_prefix)} .*?^```kql\n(.*?)^```"
+    def _section(self, heading_prefix: str, level: int = 3) -> str:
+        hashes = "#" * level
+        pattern = rf"^{hashes} {re.escape(heading_prefix)}[^\n]*\n(.*?)(?=^#{{1,{level}}} |\Z)"
         match = re.search(pattern, self.readme, flags=re.MULTILINE | re.DOTALL)
-        self.assertIsNotNone(match, f"expected a ```kql block under ### {heading_prefix}")
+        self.assertIsNotNone(match, f"expected section {hashes} {heading_prefix}")
         assert match is not None
         return match.group(1)
+
+    def _kql_blocks(self, heading_prefix: str) -> list[str]:
+        section = self._section(heading_prefix, level=3)
+        blocks = re.findall(r"^```kql\n(.*?)^```", section, flags=re.MULTILINE | re.DOTALL)
+        self.assertTrue(blocks, f"expected at least one ```kql block under ### {heading_prefix}")
+        return blocks
+
+    def _kql_block(self, heading_prefix: str) -> str:
+        blocks = self._kql_blocks(heading_prefix)
+        self.assertEqual(len(blocks), 1, f"expected exactly one ```kql block under ### {heading_prefix}")
+        return blocks[0]
+
+    @staticmethod
+    def _kql_column_refs(kql: str, extra_allowed: set[str] | frozenset[str] = frozenset()) -> set[str]:
+        cleaned = re.sub(r"//[^\n]*", "", kql)
+        cleaned = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', "", cleaned)
+        assigned = set(re.findall(r"(?<![=!<>~])\b([A-Za-z_][A-Za-z0-9_]*)\s*=(?![=~])", cleaned))
+        functions = set(re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(", cleaned))
+        identifiers = set(re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\b", cleaned))
+        return identifiers - KQL_KEYWORDS - functions - assigned - set(extra_allowed)
+
+    def _projected_columns(self, kql_statement: str) -> set[str]:
+        cleaned = re.sub(r"//[^\n]*", "", kql_statement)
+        matches = list(re.finditer(r"\|\s*project\b([^|]*)", cleaned))
+        self.assertTrue(matches, "expected a | project clause")
+        clause = matches[-1].group(1)
+        columns: set[str] = set()
+        for item in clause.split(","):
+            entry = item.strip()
+            if not entry:
+                continue
+            match = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", entry)
+            self.assertIsNotNone(match, f"unexpected | project item: {entry!r}")
+            assert match is not None
+            columns.add(match.group(1))
+        return columns
+
+    def test_section_4_schema_table_matches_expected_columns(self) -> None:
+        section = self._section("4.", level=2)
+        rows = [
+            [cell.strip() for cell in line.strip().strip("|").split("|")]
+            for line in section.splitlines()
+            if line.strip().startswith("|")
+        ]
+        self.assertGreaterEqual(len(rows), 3, "expected a markdown table in Section 4")
+        self.assertEqual(rows[0], ["#", "Column", "Type"])
+
+        parsed_columns: list[dict[str, str]] = []
+        for expected_idx, row in enumerate(rows[2:], start=1):
+            self.assertEqual(len(row), 3, f"expected 3 cells in Section 4 row {expected_idx}: {row}")
+            self.assertEqual(row[0], str(expected_idx))
+            col_match = re.fullmatch(r"`([^`]+)`", row[1])
+            type_match = re.fullmatch(r"`([^`]+)`", row[2])
+            self.assertIsNotNone(col_match, f"expected backticked column name: {row[1]!r}")
+            self.assertIsNotNone(type_match, f"expected backticked column type: {row[2]!r}")
+            assert col_match is not None and type_match is not None
+            parsed_columns.append({"name": col_match.group(1), "type": type_match.group(1)})
+
+        self.assertEqual(parsed_columns, EXPECTED_COLUMNS)
+
+    def test_query_a_uses_only_expected_audit_columns(self) -> None:
+        blocks = self._kql_blocks("A.")
+        self.assertEqual(len(blocks), 2, "expected two ```kql blocks under ### A.")
+        for idx, block in enumerate(blocks, start=1):
+            with self.subTest(block=idx):
+                self.assertIn("QuovyBridgeAudit_CL", block)
+                refs = self._kql_column_refs(block, extra_allowed={"QuovyBridgeAudit_CL"})
+                self.assertTrue(refs, "expected at least one QuovyBridgeAudit_CL column reference")
+                unknown = refs - EXPECTED_COLUMN_NAMES
+                self.assertEqual(unknown, set(), f"unknown QuovyBridgeAudit_CL columns: {sorted(unknown)}")
+
+    def test_query_b_uses_only_expected_audit_columns(self) -> None:
+        query_b = self._kql_block("B.")
+        statements = [stmt.strip() for stmt in query_b.split(";") if stmt.strip()]
+        self.assertGreaterEqual(len(statements), 3, "expected let bindings and a join pipeline in Query B")
+
+        let_bindings: dict[str, str] = {}
+        pipeline_statements: list[str] = []
+        for stmt in statements:
+            match = re.match(r"let\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)", stmt, flags=re.DOTALL)
+            if match:
+                let_bindings[match.group(1)] = match.group(2).strip()
+            else:
+                pipeline_statements.append(stmt)
+
+        self.assertEqual(len(pipeline_statements), 1, "expected one final join pipeline in Query B")
+        self.assertIn("bridgeEvents", let_bindings)
+        self.assertIn("storageEvents", let_bindings)
+
+        bridge_body = let_bindings["bridgeEvents"]
+        storage_body = let_bindings["storageEvents"]
+        self.assertTrue(bridge_body.startswith("QuovyBridgeAudit_CL"))
+        self.assertTrue(storage_body.startswith("StorageFileLogs"))
+
+        let_names = set(let_bindings)
+        bridge_refs = self._kql_column_refs(bridge_body, extra_allowed={"QuovyBridgeAudit_CL"} | let_names)
+        self.assertTrue(bridge_refs, "expected QuovyBridgeAudit_CL column references in bridgeEvents")
+        unknown_bridge = bridge_refs - EXPECTED_COLUMN_NAMES
+        self.assertEqual(
+            unknown_bridge,
+            set(),
+            f"unknown QuovyBridgeAudit_CL columns in bridgeEvents: {sorted(unknown_bridge)}",
+        )
+
+        bridge_cols = self._projected_columns(bridge_body)
+        storage_cols = self._projected_columns(storage_body)
+        final_refs = self._kql_column_refs(pipeline_statements[0], extra_allowed=let_names)
+        self.assertTrue(final_refs, "expected column references in Query B final join pipeline")
+        unknown_final = final_refs - (bridge_cols | storage_cols)
+        self.assertEqual(
+            unknown_final,
+            set(),
+            f"unknown columns in Query B final join pipeline: {sorted(unknown_final)}",
+        )
 
     def test_query_c_uses_valid_nta_columns_and_inbound_pe_flows(self) -> None:
         query_c = self._kql_block("C.")
