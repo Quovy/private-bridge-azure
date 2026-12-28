@@ -135,7 +135,6 @@ LOGIN_CONTENT_TYPE = "Quovy private bridge desk login"
 LOGIN_MAX_LENGTH = 511
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 # The first bridge that reads kv:// addresses; an older one refuses to start with one.
-# Set when the release with the secret capability is cut (0.8.0 in the plan).
 KV_MIN_BRIDGE_VERSION = (0, 8, 0)
 # The first bridge that reads Windows file shares; an older one refuses to start with smb://.
 SMB_MIN_BRIDGE_VERSION = (0, 10, 0)
@@ -175,10 +174,8 @@ STORAGE_ROLES = {
     "container": "Storage Blob Data Reader",
 }
 SMB_SHARE_ROLE = "Storage File Data SMB Share Reader"
-# Resource types the template creates, in the order they can be deleted. The
-# bridge subnet (untagged, found through the environment) is deleted between the
-# two groups: the environment must be gone before the subnet can go, and a NAT
-# gateway cannot be deleted while a subnet still uses it.
+# Deletion order: the untagged bridge subnet goes between the two groups because
+# the environment must go before the subnet, and a NAT gateway needs the subnet gone first.
 DELETE_ORDER = (
     # An environment with a job in it cannot be deleted.
     "Microsoft.App/jobs",
